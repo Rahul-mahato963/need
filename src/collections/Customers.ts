@@ -3,7 +3,7 @@ import type { CollectionConfig } from 'payload'
 export const Customers: CollectionConfig = {
   slug: 'customers',
   admin: {
-    defaultColumns: ['email', 'createdAt'],
+    defaultColumns: ['email', 'accountType', 'name', 'phone', 'createdAt'],
     group: 'Customers',
     useAsTitle: 'email',
   },
@@ -23,5 +23,33 @@ export const Customers: CollectionConfig = {
     update: ({ req: { user } }) => Boolean(user?.collection === 'users'),
     delete: ({ req: { user } }) => Boolean(user?.collection === 'users'),
   },
-  fields: [],
+  fields: [
+    {
+      name: 'accountType',
+      type: 'select',
+      defaultValue: 'customer',
+      options: [
+        { label: 'Customer', value: 'customer' },
+        { label: 'Service partner', value: 'service-partner' },
+      ],
+      required: true,
+    },
+    {
+      name: 'name',
+      type: 'text',
+    },
+    {
+      name: 'phone',
+      type: 'text',
+    },
+    {
+      name: 'address',
+      type: 'textarea',
+    },
+    {
+      name: 'avatar',
+      type: 'upload',
+      relationTo: 'media',
+    },
+  ],
 }

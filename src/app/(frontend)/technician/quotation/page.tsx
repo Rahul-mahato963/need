@@ -13,6 +13,7 @@ import {
   primaryActionClass,
   textareaClass,
 } from '../../components'
+import { PendingSubmitButton } from '../../PendingSubmitButton'
 import { submitTechnicianQuotation } from './actions'
 
 export const dynamic = 'force-dynamic'
@@ -94,9 +95,9 @@ export default async function TechnicianQuotationPage({ searchParams }: Technici
                 rows={4}
               />
             </label>
-            <button className={cn(primaryActionClass, 'w-full cursor-pointer')} type="submit">
+            <PendingSubmitButton className={cn(primaryActionClass, 'w-full cursor-pointer')} pendingLabel="Sending quotation…">
               Send quotation to admin
-            </button>
+            </PendingSubmitButton>
             <p className={panelNoteClass}>This quotation is not final for the client until admin reviews and sends it.</p>
           </form>
         </div>

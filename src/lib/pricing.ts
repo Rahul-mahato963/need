@@ -1,1 +1,1 @@
-export const visitingServiceCharge = 199
+export const visitingServiceCharge = 299

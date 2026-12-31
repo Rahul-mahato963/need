@@ -13,7 +13,7 @@ export const SiteSettings: GlobalConfig = {
     {
       name: 'brandName',
       type: 'text',
-      defaultValue: 'NEED',
+      defaultValue: 'NEEDO',
       required: true,
     },
     {
@@ -61,7 +61,7 @@ export const SiteSettings: GlobalConfig = {
     {
       name: 'secondaryActionLabel',
       type: 'text',
-      defaultValue: 'Join  as a service Partner',
+      defaultValue: ' service Partner',
       required: true,
     },
     {
@@ -100,6 +100,20 @@ export const SiteSettings: GlobalConfig = {
         },
       ],
       minRows: 1,
+    },
+    {
+      name: 'esewaId',
+      type: 'text',
+      admin: {
+        description: 'eSewa ID customers should pay for the visiting service charge.',
+      },
+    },
+    {
+      name: 'whatsappNumber',
+      type: 'text',
+      admin: {
+        description: 'WhatsApp number in international format, digits only (for example, 97798XXXXXXXX).',
+      },
     },
   ],
 }

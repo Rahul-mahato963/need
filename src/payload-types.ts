@@ -298,6 +298,11 @@ export interface Testimonial {
  */
 export interface Customer {
   id: number;
+  accountType: 'customer' | 'service-partner';
+  name?: string | null;
+  phone?: string | null;
+  address?: string | null;
+  avatar?: (number | null) | Media;
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -324,7 +329,11 @@ export interface Customer {
 export interface Booking {
   id: number;
   customer: number | Customer;
-  service: number | Service;
+  /**
+   * Service partner who accepted this booking.
+   */
+  assignedPartner?: (number | null) | Customer;
+  service?: (number | null) | Service;
   serviceName: string;
   estimatedPrice: number;
   scheduledDate: string;
@@ -343,6 +352,8 @@ export interface Booking {
    * Open this link to view the customer location on Google Maps.
    */
   locationMapLink?: string | null;
+  paymentMethod: 'esewa' | 'cash';
+  paymentStatus: 'pending' | 'paid';
   status: 'pending' | 'confirmed' | 'in-progress' | 'completed' | 'cancelled';
   adminNotes?: string | null;
   updatedAt: string;
@@ -354,13 +365,27 @@ export interface Booking {
  */
 export interface PartnerApplication {
   id: number;
+  /**
+   * Login account that submitted this application.
+   */
+  account: number | Customer;
   applicantName: string;
   businessName?: string | null;
   phone: string;
   email: string;
   serviceArea: string;
   experienceYears?: number | null;
-  services: (number | Service)[];
+  /**
+   * Links only to service records stored in Payload.
+   */
+  services?: (number | Service)[] | null;
+  /**
+   * Selected service names, including fallback services not yet stored in Payload.
+   */
+  serviceNames: {
+    name: string;
+    id?: string | null;
+  }[];
   availability?:
     | {
         option: string;
@@ -380,13 +405,14 @@ export interface PartnerApplication {
  */
 export interface PartnerKycSubmission {
   id: number;
+  account: number | Customer;
   partnerApplication: number | PartnerApplication;
   govtIdNumber: string;
   govtIdFile: number | Media;
   bankAccountName: string;
   bankName: string;
   accountNumber: string;
-  ifscCode: string;
+  bankBranch: string;
   partnerPhoto: number | Media;
   status: 'submitted' | 'under-review' | 'verified' | 'rejected';
   updatedAt: string;
@@ -675,6 +701,11 @@ export interface TestimonialsSelect<T extends boolean = true> {
  * via the `definition` "customers_select".
  */
 export interface CustomersSelect<T extends boolean = true> {
+  accountType?: T;
+  name?: T;
+  phone?: T;
+  address?: T;
+  avatar?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;
@@ -698,6 +729,7 @@ export interface CustomersSelect<T extends boolean = true> {
  */
 export interface BookingsSelect<T extends boolean = true> {
   customer?: T;
+  assignedPartner?: T;
   service?: T;
   serviceName?: T;
   estimatedPrice?: T;
@@ -708,6 +740,8 @@ export interface BookingsSelect<T extends boolean = true> {
   locationLatitude?: T;
   locationLongitude?: T;
   locationMapLink?: T;
+  paymentMethod?: T;
+  paymentStatus?: T;
   status?: T;
   adminNotes?: T;
   updatedAt?: T;
@@ -718,6 +752,7 @@ export interface BookingsSelect<T extends boolean = true> {
  * via the `definition` "partner-applications_select".
  */
 export interface PartnerApplicationsSelect<T extends boolean = true> {
+  account?: T;
   applicantName?: T;
   businessName?: T;
   phone?: T;
@@ -725,6 +760,12 @@ export interface PartnerApplicationsSelect<T extends boolean = true> {
   serviceArea?: T;
   experienceYears?: T;
   services?: T;
+  serviceNames?:
+    | T
+    | {
+        name?: T;
+        id?: T;
+      };
   availability?:
     | T
     | {
@@ -743,13 +784,14 @@ export interface PartnerApplicationsSelect<T extends boolean = true> {
  * via the `definition` "partner-kyc-submissions_select".
  */
 export interface PartnerKycSubmissionsSelect<T extends boolean = true> {
+  account?: T;
   partnerApplication?: T;
   govtIdNumber?: T;
   govtIdFile?: T;
   bankAccountName?: T;
   bankName?: T;
   accountNumber?: T;
-  ifscCode?: T;
+  bankBranch?: T;
   partnerPhoto?: T;
   status?: T;
   updatedAt?: T;
@@ -1022,6 +1064,14 @@ export interface SiteSetting {
         id?: string | null;
       }[]
     | null;
+  /**
+   * eSewa ID customers should pay for the visiting service charge.
+   */
+  esewaId?: string | null;
+  /**
+   * WhatsApp number in international format, digits only (for example, 97798XXXXXXXX).
+   */
+  whatsappNumber?: string | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -1210,6 +1260,8 @@ export interface SiteSettingsSelect<T extends boolean = true> {
         href?: T;
         id?: T;
       };
+  esewaId?: T;
+  whatsappNumber?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

@@ -13,12 +13,14 @@ const bookingStatuses = [
 export const Bookings: CollectionConfig = {
   slug: 'bookings',
   admin: {
-    defaultColumns: ['service', 'customer', 'scheduledDate', 'timeSlot', 'status', 'locationMapLink'],
+    defaultColumns: ['serviceName', 'customer', 'scheduledDate', 'timeSlot', 'paymentMethod', 'paymentStatus', 'status'],
     group: 'Operations',
     useAsTitle: 'serviceName',
   },
   access: {
-    create: ({ req: { user } }) => Boolean(user && ['customers', 'users'].includes(user.collection)),
+    create: ({ req: { user } }) => Boolean(
+      user?.collection === 'users' || (user?.collection === 'customers' && user.accountType !== 'service-partner'),
+    ),
     read: ({ req: { user } }) => {
       if (!user) return false
       if (user.collection === 'users') return true
@@ -40,10 +42,15 @@ export const Bookings: CollectionConfig = {
       required: true,
     },
     {
+      name: 'assignedPartner',
+      type: 'relationship',
+      relationTo: 'customers',
+      admin: { description: 'Service partner who accepted this booking.' },
+    },
+    {
       name: 'service',
       type: 'relationship',
       relationTo: 'services',
-      required: true,
     },
     {
       name: 'serviceName',
@@ -106,6 +113,25 @@ export const Bookings: CollectionConfig = {
       admin: {
         description: 'Open this link to view the customer location on Google Maps.',
       },
+    },
+    {
+      name: 'paymentMethod',
+      type: 'select',
+      options: [
+        { label: 'eSewa', value: 'esewa' },
+        { label: 'Cash', value: 'cash' },
+      ],
+      required: true,
+    },
+    {
+      name: 'paymentStatus',
+      type: 'select',
+      defaultValue: 'pending',
+      options: [
+        { label: 'Pending', value: 'pending' },
+        { label: 'Paid', value: 'paid' },
+      ],
+      required: true,
     },
     {
       name: 'status',

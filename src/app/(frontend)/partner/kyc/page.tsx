@@ -2,8 +2,9 @@ import { Buffer } from 'node:buffer'
 
 import config from '@payload-config'
 import Link from 'next/link'
+import { headers as nextHeaders } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { getPayload, type File as PayloadFile } from 'payload'
+import { createLocalReq, getPayload, type File as PayloadFile } from 'payload'
 
 import type { PartnerApplication } from '@/payload-types'
 import {
@@ -27,7 +28,8 @@ import {
   secondaryActionClass,
   PageShell,
 } from '../../components'
-import { getSitePages } from '@/lib/need-data'
+import { PendingSubmitButton } from '../../PendingSubmitButton'
+import { getCurrentAccountType, getSitePages } from '@/lib/need-data'
 
 export const dynamic = 'force-dynamic'
 
@@ -75,8 +77,8 @@ async function submitPartnerKYC(formData: FormData) {
   const govtIdNumber = toRequiredString(formData.get('govtIdNumber'))
   const bankAccountName = toRequiredString(formData.get('bankAccountName'))
   const bankName = toRequiredString(formData.get('bankName'))
+  const bankBranch = toRequiredString(formData.get('bankBranch'))
   const accountNumber = toRequiredString(formData.get('accountNumber'))
-  const ifscCode = toRequiredString(formData.get('ifscCode')).toUpperCase()
   const govtIdFile = formData.get('govtIdFile')
   const partnerPhoto = formData.get('partnerPhoto')
 
@@ -86,7 +88,7 @@ async function submitPartnerKYC(formData: FormData) {
     !bankAccountName ||
     !bankName ||
     !accountNumber ||
-    !ifscCode ||
+    !bankBranch ||
     !isProvidedFile(govtIdFile) ||
     !isProvidedFile(partnerPhoto)
   ) {
@@ -94,13 +96,20 @@ async function submitPartnerKYC(formData: FormData) {
   }
 
   const payload = await getPayload({ config })
+  const headers = await nextHeaders()
+  const auth = await payload.auth({ headers })
+  if (!auth.user || auth.user.collection !== 'customers' || auth.user.accountType !== 'service-partner') {
+    redirect('/login?role=service-partner&next=%2Fpartner')
+  }
 
   const application = await payload.findByID({
     collection: 'partner-applications',
     id: applicationId,
+    overrideAccess: false,
+    req: await createLocalReq({ user: auth.user }, payload),
   })
 
-  if (!application) {
+  if (!application || Number(typeof application.account === 'object' ? application.account?.id : application.account) !== auth.user.id) {
     redirect('/partner/kyc?error=application')
   }
 
@@ -124,12 +133,13 @@ async function submitPartnerKYC(formData: FormData) {
   await payload.create({
     collection: 'partner-kyc-submissions',
     data: {
+      account: auth.user.id,
       accountNumber,
       bankAccountName,
+      bankBranch,
       bankName,
       govtIdFile: uploadedGovtId.id,
       govtIdNumber,
-      ifscCode,
       partnerApplication: applicationId,
       partnerPhoto: uploadedPhoto.id,
       status: 'submitted',
@@ -142,12 +152,13 @@ async function submitPartnerKYC(formData: FormData) {
     data: {
       kycStatus: 'submitted',
     },
+    overrideAccess: true,
   })
 
   redirect('/partner/kyc?submitted=1')
 }
 
-const getApplication = async (applicationParam: string | undefined) => {
+const getApplication = async (applicationParam: string | undefined, accountId: number) => {
   const applicationId = Number(applicationParam)
 
   if (!Number.isInteger(applicationId) || applicationId <= 0) {
@@ -156,20 +167,36 @@ const getApplication = async (applicationParam: string | undefined) => {
 
   const payload = await getPayload({ config })
 
-  return payload.findByID({
+  const application = await payload.findByID({
     collection: 'partner-applications',
     id: applicationId,
+    overrideAccess: true,
   })
+  const ownerId = typeof application.account === 'object' ? application.account?.id : application.account
+
+  return Number(ownerId) === accountId ? application : null
 }
 
 export default async function PartnerKYCPage({ searchParams }: KYCPageProps) {
-  const [params, pages] = await Promise.all([searchParams, getSitePages()])
+  const [params, pages, accountType] = await Promise.all([searchParams, getSitePages(), getCurrentAccountType()])
+  if (accountType !== 'service-partner') {
+    redirect('/login?role=service-partner&next=%2Fpartner')
+  }
   const submitted = params?.submitted === '1'
   const showForm = params?.step === 'form'
   const hasMissingFields = params?.error === 'missing'
   const hasApplicationError = params?.error === 'application'
   const applicationParam = toSingleParam(params?.application)
-  const application = submitted ? null : ((await getApplication(applicationParam)) as PartnerApplication | null)
+  const payload = await getPayload({ config })
+  const headers = await nextHeaders()
+  const auth = await payload.auth({ headers })
+  if (!auth.user || auth.user.collection !== 'customers' || auth.user.accountType !== 'service-partner') {
+    redirect('/login?role=service-partner&next=%2Fpartner')
+  }
+  const application = submitted ? null : ((await getApplication(applicationParam, auth.user.id)) as PartnerApplication | null)
+  if (application && Number(typeof application.account === 'object' ? application.account?.id : application.account) !== auth.user.id) {
+    redirect('/partner/kyc?error=application')
+  }
 
   return (
     <PageShell>
@@ -235,12 +262,12 @@ export default async function PartnerKYCPage({ searchParams }: KYCPageProps) {
             ) : null}
 
             <label className={labelClass}>
-              Government ID number
+              Citizenship or national ID number
               <input className={inputClass} name="govtIdNumber" required type="text" />
             </label>
 
             <label className={labelClass}>
-              Government ID photo
+              Citizenship or national ID photo
               <input className={`${inputClass} cursor-pointer py-[9px] max-[760px]:text-[0.84rem]`} accept="image/*" name="govtIdFile" required type="file" />
             </label>
 
@@ -261,8 +288,8 @@ export default async function PartnerKYCPage({ searchParams }: KYCPageProps) {
                 <input className={inputClass} inputMode="numeric" name="accountNumber" required type="text" />
               </label>
               <label className={labelClass}>
-                IFSC code
-                <input className={inputClass} name="ifscCode" required type="text" />
+                Branch
+                <input className={inputClass} name="bankBranch" required type="text" />
               </label>
             </div>
 
@@ -271,7 +298,9 @@ export default async function PartnerKYCPage({ searchParams }: KYCPageProps) {
               <input className={`${inputClass} cursor-pointer py-[9px] max-[760px]:text-[0.84rem]`} accept="image/*" name="partnerPhoto" required type="file" />
             </label>
 
-            <button className={`${primaryActionClass} mt-1 cursor-pointer`} type="submit">{pages.kyc.submitLabel}</button>
+            <PendingSubmitButton className={`${primaryActionClass} mt-1 cursor-pointer`} pendingLabel="Submitting verification…">
+              {pages.kyc.submitLabel}
+            </PendingSubmitButton>
             <p className={panelNoteClass}>{pages.kyc.formNote}</p>
           </form>
         ) : (

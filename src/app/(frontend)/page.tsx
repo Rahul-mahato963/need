@@ -15,7 +15,8 @@ import {
   sectionHeadingClass,
   ServiceIconBadge,
 } from './components'
-import { getHomeData } from '@/lib/need-data'
+import { PendingNavigationLink } from './PendingNavigationLink'
+import { getCurrentAccountType, getHomeData } from '@/lib/need-data'
 import needHeroPoster from '@/img.jpg'
 
 export const dynamic = 'force-dynamic'
@@ -28,8 +29,19 @@ const statusColorClasses = {
 }
 
 export default async function HomePage() {
-  const { categories, homePage, services, testimonials } = await getHomeData()
+  const [{ categories, homePage, services, testimonials }, accountType] = await Promise.all([
+    getHomeData(),
+    getCurrentAccountType(),
+  ])
   const customerTrustCards = testimonials.slice(0, homePage.customerTrust.limit)
+  const primaryAction = accountType === 'service-partner'
+    ? { href: '/account', label: 'Partner profile' }
+    : { href: '/book', label: 'Book a service' }
+  const secondaryAction = accountType === 'service-partner'
+    ? { href: '/services', label: 'Browse services' }
+    : accountType === 'customer'
+      ? { href: '/account/bookings', label: 'My bookings' }
+      : { href: '/partner', label: 'Join as a partner' }
 
   return (
     <PageShell>
@@ -57,12 +69,12 @@ export default async function HomePage() {
             {homePage.hero.copy}
           </p>
           <div className="mt-2 flex flex-wrap gap-3">
-            <Link className={primaryActionClass} href={homePage.hero.primaryActionHref}>
-              {homePage.hero.primaryActionLabel}
-            </Link>
-            <Link className={cn(secondaryActionClass, 'border-white/20 bg-white/90')} href={homePage.hero.secondaryActionHref}>
-              {homePage.hero.secondaryActionLabel}
-            </Link>
+            <PendingNavigationLink className={primaryActionClass} href={primaryAction.href}>
+              {primaryAction.label}
+            </PendingNavigationLink>
+            <PendingNavigationLink className={cn(secondaryActionClass, 'border-white/20 bg-white/90')} href={secondaryAction.href}>
+              {secondaryAction.label}
+            </PendingNavigationLink>
           </div>
           <div className="mt-2 grid max-w-[620px] grid-cols-3 gap-2.5" aria-label="Service highlights">
             {categories.slice(0, homePage.categoryHighlightsLimit).map((category) => (

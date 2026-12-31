@@ -1,5 +1,6 @@
 import config from '@payload-config'
-import { getPayload } from 'payload'
+import { headers as nextHeaders } from 'next/headers'
+import { createLocalReq, getPayload } from 'payload'
 
 export type NeedCategory = {
   id: number
@@ -113,6 +114,7 @@ export type NeedHomePageContent = {
 export type NeedSiteSettings = {
   brandInitial: string
   brandName: string
+  esewaId?: string
   footerCopy: string
   footerLinks: NeedLink[]
   navLinks: NeedLink[]
@@ -120,7 +122,10 @@ export type NeedSiteSettings = {
   primaryActionLabel: string
   secondaryActionHref: string
   secondaryActionLabel: string
+  whatsappNumber?: string
 }
+
+export type NeedAccountType = 'customer' | 'service-partner'
 
 export type NeedSitePagesContent = {
   about: {
@@ -285,6 +290,7 @@ type HomePageDoc = {
 type SiteSettingsDoc = {
   brandInitial?: string | null
   brandName?: string | null
+  esewaId?: string | null
   footerCopy?: string | null
   footerLinks?: Partial<NeedLink>[] | null
   navLinks?: Partial<NeedLink>[] | null
@@ -292,6 +298,17 @@ type SiteSettingsDoc = {
   primaryActionLabel?: string | null
   secondaryActionHref?: string | null
   secondaryActionLabel?: string | null
+  whatsappNumber?: string | null
+}
+
+type CustomerAccountDoc = {
+  accountType?: NeedAccountType | null
+  address?: string | null
+  collection: 'customers'
+  email?: string | null
+  id: number
+  name?: string | null
+  phone?: string | null
 }
 
 type SitePagesDoc = {
@@ -388,11 +405,29 @@ const toServiceHeroImage = (categorySlug: string, serviceSlug?: string) =>
 
 export const fallbackCategories: NeedCategory[] = [
   {
+    description: 'Wiring, switches, lights, fans, appliance points, and safety checks.',
+    featured: true,
+    icon: 'EL',
+    id: 5,
+    name: 'Electrical',
+    slug: 'electrical',
+    sortOrder: 50,
+  },
+   {
+    description: 'Leak repair, tap fitting, bathroom fixtures, drainage, and pipe work.',
+    featured: true,
+    icon: 'PL',
+    id: 8,
+    name: 'Plumbing',
+    slug: 'plumbing',
+    sortOrder: 80,
+  },
+  {
     description: 'AC cleaning, gas checks, installation, servicing, and seasonal maintenance.',
     featured: true,
     icon: 'AC',
     id: 1,
-    name: 'AC Service',
+    name: 'AC & Freeze-Service',
     slug: 'ac-service',
     sortOrder: 10,
   },
@@ -423,15 +458,7 @@ export const fallbackCategories: NeedCategory[] = [
     slug: 'cleaning',
     sortOrder: 40,
   },
-  {
-    description: 'Wiring, switches, lights, fans, appliance points, and safety checks.',
-    featured: true,
-    icon: 'EL',
-    id: 5,
-    name: 'Electrical',
-    slug: 'electrical',
-    sortOrder: 50,
-  },
+  
   {
     description: 'Inspections, small repairs, planned upkeep, and office support.',
     featured: true,
@@ -441,24 +468,8 @@ export const fallbackCategories: NeedCategory[] = [
     slug: 'maintenance',
     sortOrder: 60,
   },
-  {
-    description: 'Texture finishes, room repainting, wall prep, masking, and clean finishing.',
-    featured: true,
-    icon: 'PT',
-    id: 7,
-    name: 'Painting',
-    slug: 'painting',
-    sortOrder: 70,
-  },
-  {
-    description: 'Leak repair, tap fitting, bathroom fixtures, drainage, and pipe work.',
-    featured: true,
-    icon: 'PL',
-    id: 8,
-    name: 'Plumbing in tirupati',
-    slug: 'plumbing',
-    sortOrder: 80,
-  },
+  
+ 
   {
     description: 'Termite, cockroach, ant, mosquito, and general pest treatments.',
     featured: true,
@@ -491,7 +502,23 @@ export const fallbackServices: NeedService[] = [
     icon: 'AC',
     id: 101,
     includes: ['Indoor unit cleaning', 'Outdoor coil dusting', 'Cooling performance check'],
-    name: 'Split AC Deep Service',
+    name: 'Motor Repair Services',
+    popular: true,
+    slug: 'split-ac-deep-service',
+    sortOrder: 10,
+  },
+  {
+    basePrice: 599,
+    category: 'ac-service',
+    categoryId: 1,
+    categoryName: 'AC Service',
+    description: 'Indoor and outdoor AC cleaning with cooling check and drainage inspection.',
+    durationMinutes: 90,
+    heroImage: '/service-heroes/ac-service.jpg',
+    icon: 'AC',
+    id: 101,
+    includes: ['Indoor unit cleaning', 'Outdoor coil dusting', 'Cooling performance check'],
+    name: 'Split AC Deep Services',
     popular: true,
     slug: 'split-ac-deep-service',
     sortOrder: 10,
@@ -612,7 +639,7 @@ export const fallbackServices: NeedService[] = [
     basePrice: 399,
     category: 'plumbing',
     categoryId: 8,
-    categoryName: 'Plumbing in tirupati',
+    categoryName: 'Plumbing',
     description: 'Tap, leak, drainage, and bathroom fitting checks with minor repair support.',
     durationMinutes: 60,
     heroImage: '/service-heroes/plumbing.jpg',
@@ -658,35 +685,7 @@ export const fallbackServices: NeedService[] = [
   },
 ]
 
-export const fallbackTestimonials: NeedTestimonial[] = [
-  {
-    city: 'Gachibowli, Tirupati',
-    id: 1,
-    name: 'Sara Khan',
-    photo: '/customer-photos/sara-khan.svg',
-    quote: 'NEED handled cleaning and plumbing on the same day. Simple, professional, and no chasing.',
-    rating: 5,
-    service: 'Bathroom deep clean',
-  },
-  {
-    city: 'Secunderabad',
-    id: 2,
-    name: 'Rahul Mehta',
-    photo: '/customer-photos/rahul-mehta.svg',
-    quote: 'The pricing was clear, the electrician arrived on time, and the booking status was easy to track.',
-    rating: 5,
-    service: 'Fan and light installation',
-  },
-  {
-    city: 'Hyderabad',
-    id: 3,
-    name: 'Ananya Rao',
-    photo: '/customer-photos/ananya-rao.svg',
-    quote: 'Booked an AC service in the morning and had a verified technician at home before lunch.',
-    rating: 5,
-    service: 'AC service',
-  },
-]
+export const fallbackTestimonials: NeedTestimonial[] = []
 
 export const fallbackHomePageContent: NeedHomePageContent = {
   categoryHighlightsLimit: 6,
@@ -737,7 +736,7 @@ export const fallbackHomePageContent: NeedHomePageContent = {
 
 export const fallbackSiteSettings: NeedSiteSettings = {
   brandInitial: 'N',
-  brandName: 'NEED',
+  brandName: 'NEEDO',
   footerCopy: 'Reliable home services for busy households, from urgent fixes to planned upkeep.',
   footerLinks: [
     { href: '/', label: 'Home' },
@@ -783,11 +782,11 @@ export const fallbackSitePages: NeedSitePagesContent = {
       'The team reviews each request, confirms the provider, and keeps the booking status moving until the visit is complete.',
     eyebrow: 'Booking flow',
     nextTitle: 'What happens next',
-    note: 'The Rs. 199 visiting service charge covers the site visit only. Final quotation is shared after technician inspection.',
+    note: 'The visiting service charge covers the site visit only. Any additional work is quoted after technician inspection.',
     panelKicker: 'Instant estimate',
     panelTitle: 'Book a verified expert',
     processSteps: [
-      { copy: 'Pay or confirm the Rs. 199 visiting service charge and share your address.', number: '1', title: 'Book visit' },
+      { copy: 'Choose how to pay the visiting service charge and share your address.', number: '1', title: 'Book visit' },
       { copy: 'Technician reaches the location, checks the issue, and clears doubts.', number: '2', title: 'Site inspection' },
       { copy: 'Technician submits a quotation to admin for review.', number: '3', title: 'Quotation' },
       { copy: 'Admin shares the final quotation with the client for approval.', number: '4', title: 'Client approval' },
@@ -796,7 +795,7 @@ export const fallbackSitePages: NeedSitePagesContent = {
   },
   contact: {
     cards: [
-      { body: '+91 90000 00000\nsupport@needservices.in', title: 'Customer care' },
+      { body: 'For booking support, use the WhatsApp number configured in Site Settings.', title: 'Customer care' },
       {
         actionHref: '/partner',
         actionLabel: 'Start request',
@@ -804,7 +803,7 @@ export const fallbackSitePages: NeedSitePagesContent = {
         title: 'Provider onboarding',
       },
       {
-        body: 'Launching across Hyderabad, Secunderabad, Gachibowli, Kondapur, and nearby zones.',
+        body: 'Starting in Kathmandu Valley, with service areas added as local provider coverage grows.',
         title: 'Service area',
       },
     ],
@@ -950,6 +949,11 @@ const toTextBlocks = (blocks: { copy?: string | null }[] | null | undefined, fal
 }
 
 const toContactCards = (cards: SitePagesDoc['contactCards']) => {
+  const legacyIndiaCopy = cards?.some((card) =>
+    /hyderabad|secunderabad|tirupati|gachibowli|kondapur|\+91|support@needservices\.in/i.test(card.body ?? ''),
+  )
+  if (legacyIndiaCopy) return fallbackSitePages.contact.cards
+
   const mappedCards = cards
     ?.map((card) => ({
       actionHref: card.actionHref?.trim() || undefined,
@@ -971,15 +975,19 @@ const toStringList = (
   return mappedItems && mappedItems.length > 0 ? mappedItems : fallback
 }
 
-const toNeedCategory = (category: CategoryDoc): NeedCategory => ({
-  description: category.description,
-  featured: category.featured ?? false,
-  icon: category.icon || toFallbackIcon(category.name),
-  id: category.id,
-  name: category.name,
-  slug: category.slug,
-  sortOrder: category.sortOrder ?? 0,
-})
+const toNeedCategory = (category: CategoryDoc): NeedCategory => {
+  const name = category.name.toLowerCase() === 'plumbing in tirupati' ? 'Plumbing' : category.name
+
+  return {
+    description: category.description,
+    featured: category.featured ?? false,
+    icon: category.icon || toFallbackIcon(name),
+    id: category.id,
+    name,
+    slug: category.slug,
+    sortOrder: category.sortOrder ?? 0,
+  }
+}
 
 const toNeedService = (service: ServiceDoc): NeedService | null => {
   if (!isCategory(service.category)) {
@@ -987,12 +995,16 @@ const toNeedService = (service: ServiceDoc): NeedService | null => {
   }
 
   const categorySlug = service.category.slug
+  const categoryName = service.category.name.toLowerCase() === 'plumbing in tirupati'
+    ? 'Plumbing'
+    : service.category.name
+  const serviceName = service.name.toLowerCase() === 'plumbing in tirupati' ? 'Plumbing' : service.name
 
   return {
     basePrice: service.basePrice,
     category: categorySlug,
     categoryId: service.category.id,
-    categoryName: service.category.name,
+    categoryName,
     description: service.description,
     durationMinutes: service.durationMinutes,
     heroImage: toMediaURL(service.heroImage, { preferOriginal: true }) || toServiceHeroImage(categorySlug, service.slug),
@@ -1000,7 +1012,7 @@ const toNeedService = (service: ServiceDoc): NeedService | null => {
     id: service.id,
     includes: (service.includes?.map((include) => include.item).filter(Boolean) as string[] | undefined) ?? [],
     logo: toMediaURL(service.logo),
-    name: service.name,
+    name: serviceName,
     popular: service.popular ?? true,
     slug: service.slug,
     sortOrder: service.sortOrder ?? 0,
@@ -1089,6 +1101,7 @@ const toHomePageContent = (homePage?: HomePageDoc | null): NeedHomePageContent =
 const toSiteSettings = (settings?: SiteSettingsDoc | null): NeedSiteSettings => ({
   brandInitial: toText(settings?.brandInitial, fallbackSiteSettings.brandInitial).slice(0, 2),
   brandName: toText(settings?.brandName, fallbackSiteSettings.brandName),
+  esewaId: settings?.esewaId?.trim() || undefined,
   footerCopy: toText(settings?.footerCopy, fallbackSiteSettings.footerCopy),
   footerLinks: toLinks(settings?.footerLinks, fallbackSiteSettings.footerLinks),
   navLinks: toLinks(settings?.navLinks, fallbackSiteSettings.navLinks),
@@ -1096,6 +1109,7 @@ const toSiteSettings = (settings?: SiteSettingsDoc | null): NeedSiteSettings => 
   primaryActionLabel: toText(settings?.primaryActionLabel, fallbackSiteSettings.primaryActionLabel),
   secondaryActionHref: toText(settings?.secondaryActionHref, fallbackSiteSettings.secondaryActionHref),
   secondaryActionLabel: toText(settings?.secondaryActionLabel, fallbackSiteSettings.secondaryActionLabel),
+  whatsappNumber: settings?.whatsappNumber?.trim() || undefined,
 })
 
 const toSitePages = (pages?: SitePagesDoc | null): NeedSitePagesContent => ({
@@ -1112,10 +1126,17 @@ const toSitePages = (pages?: SitePagesDoc | null): NeedSitePagesContent => ({
     copy: toText(pages?.bookingCopy, fallbackSitePages.booking.copy),
     eyebrow: toText(pages?.bookingEyebrow, fallbackSitePages.booking.eyebrow),
     nextTitle: toText(pages?.bookingNextTitle, fallbackSitePages.booking.nextTitle),
-    note: toText(pages?.bookingPanelNote, fallbackSitePages.booking.note),
+    note: /rs\.?\s*\d+|₹/i.test(pages?.bookingPanelNote ?? '')
+      ? fallbackSitePages.booking.note
+      : toText(pages?.bookingPanelNote, fallbackSitePages.booking.note),
     panelKicker: toText(pages?.bookingPanelKicker, fallbackSitePages.booking.panelKicker),
     panelTitle: toText(pages?.bookingPanelTitle, fallbackSitePages.booking.panelTitle),
-    processSteps: toProcessSteps(pages?.bookingProcessSteps, fallbackSitePages.booking.processSteps),
+    processSteps: toProcessSteps(
+      pages?.bookingProcessSteps?.some((step) => /rs\.?\s*\d+|₹/i.test(step.copy ?? ''))
+        ? undefined
+        : pages?.bookingProcessSteps,
+      fallbackSitePages.booking.processSteps,
+    ),
     title: toText(pages?.bookingTitle, fallbackSitePages.booking.title),
   },
   contact: {
@@ -1362,9 +1383,12 @@ export const getTestimonials = async ({ featuredOnly = true }: FeaturedFilter = 
           }
         : undefined,
     })
-    const testimonials = (result.docs as TestimonialDoc[]).map(toNeedTestimonial)
+    const storedTestimonials = (result.docs as TestimonialDoc[]).map(toNeedTestimonial)
+    const testimonials = storedTestimonials.filter(
+      (testimonial) => !/hyderabad|secunderabad|tirupati|gachibowli|kondapur/i.test(testimonial.city),
+    )
 
-    return testimonials.length > 0 ? testimonials : fallbackTestimonials
+    return testimonials.length > 0 ? testimonials : storedTestimonials.length > 0 ? [] : fallbackTestimonials
   } catch {
     return fallbackTestimonials
   }
@@ -1395,6 +1419,55 @@ export const getSiteSettings = async () => {
     return toSiteSettings(settings as SiteSettingsDoc)
   } catch {
     return fallbackSiteSettings
+  }
+}
+
+export type NeedAccountProfile = {
+  accountType: NeedAccountType
+  address?: string
+  email?: string
+  name?: string
+  phone?: string
+}
+
+export const getCurrentAccountProfile = async (): Promise<NeedAccountProfile | null> => {
+  try {
+    const payload = await getPayloadClient()
+    const headers = await nextHeaders()
+    const auth = await payload.auth({ headers })
+    const user = auth.user
+
+    if (user?.collection !== 'customers') return null
+    const profile = await payload.findByID({
+      collection: 'customers',
+      id: user.id,
+      depth: 0,
+      overrideAccess: false,
+      req: await createLocalReq({ user }, payload),
+    })
+    return {
+      accountType: profile.accountType === 'service-partner' ? 'service-partner' : 'customer',
+      address: profile.address || undefined,
+      email: profile.email || undefined,
+      name: profile.name || undefined,
+      phone: profile.phone || undefined,
+    }
+  } catch {
+    return null
+  }
+}
+
+export const getCurrentAccountType = async (): Promise<NeedAccountType | null> => {
+  try {
+    const payload = await getPayloadClient()
+    const headers = await nextHeaders()
+    const auth = await payload.auth({ headers })
+    const user = auth.user as CustomerAccountDoc | null
+
+    if (user?.collection !== 'customers') return null
+    return user.accountType === 'service-partner' ? 'service-partner' : 'customer'
+  } catch {
+    return null
   }
 }
 
@@ -1429,8 +1502,8 @@ export const getHomeData = async () => {
 }
 
 export const formatPrice = (amount: number) =>
-  new Intl.NumberFormat('en-IN', {
-    currency: 'INR',
+  new Intl.NumberFormat('en-NP', {
+    currency: 'NPR',
     maximumFractionDigits: 0,
     style: 'currency',
   }).format(amount)

@@ -1,6 +1,7 @@
 import config from '@payload-config'
 import Image from 'next/image'
-import { getPayload } from 'payload'
+import { createLocalReq, getPayload } from 'payload'
+import { headers as nextHeaders } from 'next/headers'
 import { redirect } from 'next/navigation'
 
 import {
@@ -24,7 +25,8 @@ import {
   textareaClass,
   PageShell,
 } from '../components'
-import { getServices, getSitePages } from '@/lib/need-data'
+import { PendingSubmitButton } from '../PendingSubmitButton'
+import { getCurrentAccountProfile, getServices, getSitePages } from '@/lib/need-data'
 import partnerHeroBg from '@/partner-hero-bg.png'
 
 export const dynamic = 'force-dynamic'
@@ -59,12 +61,12 @@ async function submitPartnerApplication(formData: FormData) {
   const phone = toRequiredString(formData.get('phone'))
   const email = toRequiredString(formData.get('email'))
   const serviceArea = toRequiredString(formData.get('serviceArea'))
-  const selectedServices = formData
+  const selectedServiceIds = [...new Set(formData
     .getAll('services')
     .map((value) => Number(value))
-    .filter((value) => Number.isInteger(value) && value > 0)
+    .filter((value) => Number.isInteger(value) && value > 0))]
 
-  if (!applicantName || !phone || !email || !serviceArea || selectedServices.length === 0) {
+  if (!applicantName || !phone || !email || !serviceArea || selectedServiceIds.length === 0) {
     redirect('/partner?error=missing')
   }
 
@@ -76,10 +78,38 @@ async function submitPartnerApplication(formData: FormData) {
     .filter(Boolean)
 
   const payload = await getPayload({ config })
+  const headers = await nextHeaders()
+  const auth = await payload.auth({ headers })
+  if (!auth.user || auth.user.collection !== 'customers' || auth.user.accountType !== 'service-partner') {
+    redirect('/login?role=service-partner&next=%2Fpartner')
+  }
+
+  const availableServices = await getServices()
+  const selectedServices = selectedServiceIds.map((id) => availableServices.find((service) => service.id === id))
+  if (selectedServices.some((service) => !service)) {
+    redirect('/partner?error=services')
+  }
+
+  const persistedServiceIds: number[] = []
+  for (const service of selectedServices) {
+    if (!service) continue
+    try {
+      const storedService = await payload.findByID({
+        collection: 'services',
+        id: service.id,
+        depth: 0,
+        overrideAccess: true,
+      })
+      persistedServiceIds.push(storedService.id)
+    } catch (error) {
+      if ((error as { status?: number }).status !== 404) throw error
+    }
+  }
 
   const application = await payload.create({
     collection: 'partner-applications',
     data: {
+      account: auth.user.id,
       applicantName,
       availability: selectedAvailability.map((option) => ({ option })),
       businessName: toOptionalString(formData.get('businessName')),
@@ -89,17 +119,30 @@ async function submitPartnerApplication(formData: FormData) {
       message: toOptionalString(formData.get('message')),
       phone,
       serviceArea,
-      services: selectedServices,
+      services: persistedServiceIds,
+      serviceNames: selectedServices.flatMap((service) => service ? [{ name: service.name }] : []),
       status: 'new',
     },
+    overrideAccess: false,
+    req: await createLocalReq({ user: auth.user }, payload),
   })
 
   redirect(`/partner/kyc?application=${application.id}`)
 }
 
 export default async function PartnerPage({ searchParams }: PartnerPageProps) {
-  const [services, pages, params] = await Promise.all([getServices(), getSitePages(), searchParams])
+  const [services, pages, params, accountProfile] = await Promise.all([
+    getServices(),
+    getSitePages(),
+    searchParams,
+    getCurrentAccountProfile(),
+  ])
+  if (accountProfile?.accountType !== 'service-partner') {
+    redirect('/login?role=service-partner&next=%2Faccount')
+  }
   const hasMissingFields = params?.error === 'missing'
+  const hasUnavailableServices = params?.error === 'services'
+  const hasWrongRole = params?.error === 'wrong-role'
 
   return (
     <PageShell>
@@ -137,11 +180,21 @@ export default async function PartnerPage({ searchParams }: PartnerPageProps) {
               {pages.partner.missingFieldsMessage}
             </p>
           ) : null}
+          {hasWrongRole ? (
+            <p className={formErrorClass} role="status">
+              This login belongs to a service partner account. Use a customer account to book services.
+            </p>
+          ) : null}
+          {hasUnavailableServices ? (
+            <p className={formErrorClass} role="alert">
+              The service list changed. Please choose an available service and submit again.
+            </p>
+          ) : null}
 
           <div className={formTwoColumnClass}>
             <label className={labelClass}>
               Full name
-              <input className={inputClass} autoComplete="name" name="applicantName" required type="text" />
+              <input className={inputClass} autoComplete="name" defaultValue={accountProfile.name || ''} name="applicantName" required type="text" />
             </label>
             <label className={labelClass}>
               Business name
@@ -152,18 +205,18 @@ export default async function PartnerPage({ searchParams }: PartnerPageProps) {
           <div className={formTwoColumnClass}>
             <label className={labelClass}>
               Phone
-              <input className={inputClass} autoComplete="tel" name="phone" required type="tel" />
+              <input className={inputClass} autoComplete="tel" defaultValue={accountProfile.phone || ''} name="phone" required type="tel" />
             </label>
             <label className={labelClass}>
               Email
-              <input className={inputClass} autoComplete="email" name="email" required type="email" />
+              <input className={inputClass} autoComplete="email" defaultValue={accountProfile.email || ''} name="email" required type="email" />
             </label>
           </div>
 
           <div className={formTwoColumnClass}>
             <label className={labelClass}>
               Service area
-              <input className={inputClass} name="serviceArea" required type="text" />
+              <input className={inputClass} defaultValue={accountProfile.address || ''} name="serviceArea" required type="text" />
             </label>
             <label className={labelClass}>
               Experience
@@ -212,9 +265,13 @@ export default async function PartnerPage({ searchParams }: PartnerPageProps) {
             />
           </label>
 
-          <button className={`${primaryActionClass} mt-1 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60`} disabled={services.length === 0} type="submit">
+          <PendingSubmitButton
+            className={`${primaryActionClass} mt-1 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60`}
+            disabled={services.length === 0}
+            pendingLabel="Sending application…"
+          >
             {pages.partner.submitLabel}
-          </button>
+          </PendingSubmitButton>
           <p className={panelNoteClass}>{pages.partner.panelNote}</p>
         </form>
 

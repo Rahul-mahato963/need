@@ -11,6 +11,7 @@ import {
   ServiceHero,
   ServiceIconBadge,
 } from '../../../components'
+import { PendingNavigationLink } from '../../../PendingNavigationLink'
 import { getService, getServices, getSitePages } from '@/lib/need-data'
 
 export const dynamic = 'force-dynamic'
@@ -57,9 +58,9 @@ export default async function ServicePage({ params }: ServicePageProps) {
             ))}
           </ul>
           <div className="mt-7 flex flex-wrap gap-3">
-            <Link className={primaryActionClass} href="/book">
+              <PendingNavigationLink className={primaryActionClass} href="/book">
               Book this service
-            </Link>
+              </PendingNavigationLink>
             <Link className={secondaryActionClass} href={`/services/${service.category}`}>
               Back to {service.categoryName}
             </Link>

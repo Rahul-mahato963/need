@@ -7,7 +7,25 @@ export const PartnerKYCSubmissions: CollectionConfig = {
     group: 'Partners',
     useAsTitle: 'bankAccountName',
   },
+  access: {
+    create: ({ req: { user } }) => Boolean(user?.collection === 'customers' && user.accountType === 'service-partner'),
+    read: ({ req: { user } }) => {
+      if (!user) return false
+      if (user.collection === 'users') return true
+      if (user.collection !== 'customers' || user.accountType !== 'service-partner') return false
+
+      return { account: { equals: user.id } }
+    },
+    update: ({ req: { user } }) => Boolean(user?.collection === 'users'),
+    delete: ({ req: { user } }) => Boolean(user?.collection === 'users'),
+  },
   fields: [
+    {
+      name: 'account',
+      type: 'relationship',
+      relationTo: 'customers',
+      required: true,
+    },
     {
       name: 'partnerApplication',
       type: 'relationship',
@@ -41,7 +59,7 @@ export const PartnerKYCSubmissions: CollectionConfig = {
       required: true,
     },
     {
-      name: 'ifscCode',
+      name: 'bankBranch',
       type: 'text',
       required: true,
     },

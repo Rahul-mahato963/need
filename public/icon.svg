@@ -1,4 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="NEED">
-  <rect width="128" height="128" rx="24" fill="#17221f"/>
-  <text x="64" y="78" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="54" font-weight="900" fill="#f2bd2b">N</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="NEEDO">
+  <rect width="128" height="128" rx="28" fill="#096b68" />
+  <path d="M25 60 64 27l39 33" fill="none" stroke="#f2bd2b" stroke-linecap="round" stroke-linejoin="round" stroke-width="9" />
+  <path d="M36 57v45h56V57L64 34z" fill="#fbf7ef" />
+  <path d="M55 102V73h19v29" fill="#052447" />
+  <path d="M45 67h10v10H45zm28 0h10v10H73z" fill="#23a7b0" />
 </svg>

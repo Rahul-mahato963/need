@@ -10,7 +10,7 @@
   }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 1024px) {
   .site-header {
     display: grid !important;
     grid-template-columns: minmax(0, 1fr) !important;
@@ -19,8 +19,10 @@
   .site-header-brand-row {
     display: flex !important;
     align-items: center;
+    justify-content: space-between;
     gap: 10px;
     min-width: 0;
+    width: 100%;
   }
 
   .site-nav {
@@ -28,5 +30,9 @@
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
     width: 100%;
     min-width: 0;
+  }
+
+  .site-nav [data-mobile-hidden='true'] {
+    display: none !important;
   }
 }

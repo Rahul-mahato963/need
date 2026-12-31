@@ -5,22 +5,25 @@ import { redirect } from 'next/navigation'
 import { createLocalReq, getPayload } from 'payload'
 
 import { logoutCustomer } from '../../booking-actions'
+import { PendingSubmitButton } from '../../PendingSubmitButton'
 import {
   cn,
   emptyStateClass,
+  logoutActionClass,
   pageHeroClass,
   PageShell,
   primaryActionClass,
   secondaryActionClass,
   sectionClass,
 } from '../../components'
-import { formatPrice } from '@/lib/need-data'
+import { formatPrice, getSiteSettings } from '@/lib/need-data'
 
 export const dynamic = 'force-dynamic'
 
 type BookingsPageProps = {
   searchParams: Promise<{
     created?: string
+    error?: string
   }>
 }
 
@@ -30,6 +33,8 @@ type BookingDoc = {
   createdAt: string
   estimatedPrice: number
   locationMapLink?: string | null
+  paymentMethod?: 'cash' | 'esewa' | null
+  paymentStatus?: 'paid' | 'pending' | null
   phone: string
   scheduledDate: string
   serviceName: string
@@ -54,7 +59,7 @@ const statusLabel: Record<BookingDoc['status'], string> = {
 }
 
 const formatDate = (value: string) =>
-  new Intl.DateTimeFormat('en-IN', {
+  new Intl.DateTimeFormat('en-NP', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -66,8 +71,8 @@ export default async function CustomerBookingsPage({ searchParams }: BookingsPag
   const headers = await nextHeaders()
   const auth = await payload.auth({ headers })
 
-  if (!auth.user || auth.user.collection !== 'customers') {
-    redirect('/login?next=/account/bookings')
+  if (!auth.user || auth.user.collection !== 'customers' || auth.user.accountType === 'service-partner') {
+    redirect('/login?role=customer&next=/account/bookings')
   }
 
   const req = await createLocalReq({ user: auth.user }, payload)
@@ -80,6 +85,7 @@ export default async function CustomerBookingsPage({ searchParams }: BookingsPag
     sort: '-createdAt',
   })
   const bookings = result.docs as BookingDoc[]
+  const siteSettings = await getSiteSettings()
 
   return (
     <PageShell>
@@ -93,11 +99,16 @@ export default async function CustomerBookingsPage({ searchParams }: BookingsPag
               Track your service requests from review to completion.
             </p>
           </div>
-          <form action={logoutCustomer}>
-            <button className={cn(secondaryActionClass, 'cursor-pointer')} type="submit">
-              Log out
-            </button>
-          </form>
+          <div className="flex flex-wrap gap-2.5">
+            <Link className={secondaryActionClass} href="/account">
+              My profile
+            </Link>
+            <form action={logoutCustomer}>
+              <PendingSubmitButton className={cn(logoutActionClass, 'cursor-pointer disabled:cursor-wait disabled:opacity-70')} pendingLabel="Logging out…">
+                Log out
+              </PendingSubmitButton>
+            </form>
+          </div>
         </div>
       </section>
       <section className={sectionClass}>
@@ -105,6 +116,11 @@ export default async function CustomerBookingsPage({ searchParams }: BookingsPag
           {params.created ? (
             <p className="rounded-md bg-[#e8f4ec] px-3 py-[11px] text-[0.92rem] font-extrabold text-[#236334]">
               Booking request submitted. We will review it and confirm the provider.
+            </p>
+          ) : null}
+          {params.error === 'wrong-role' ? (
+            <p className="rounded-md bg-[#fff4d4] px-3 py-[11px] text-[0.92rem] font-extrabold text-[#795600]" role="status">
+              This login belongs to a customer account. You can manage service partner applications from a partner account.
             </p>
           ) : null}
           {bookings.length > 0 ? (
@@ -134,6 +150,28 @@ export default async function CustomerBookingsPage({ searchParams }: BookingsPag
                     >
                       Open shared location
                     </a>
+                  ) : null}
+                  {booking.paymentMethod ? (
+                    <div className="mt-3 grid gap-2 rounded-md bg-[#f6f3ed] p-3 text-[0.9rem]">
+                      {booking.paymentMethod === 'esewa' ? (
+                        <p>
+                          Pay the visit charge to eSewa ID <strong>{siteSettings.esewaId || 'Contact NEEDO support for the eSewa ID.'}</strong>, then share the transaction ID with us.
+                        </p>
+                      ) : (
+                        <p>Cash selected. Pay the visit charge to the technician at the visit.</p>
+                      )}
+                      <p className="font-bold">Payment status: {booking.paymentStatus === 'paid' ? 'Paid' : 'Pending confirmation'}</p>
+                      {booking.paymentMethod === 'esewa' && siteSettings.whatsappNumber ? (
+                        <a
+                          className="inline-flex w-fit rounded-md bg-[#096b68] px-3 py-2 font-extrabold text-white"
+                          href={`https://wa.me/${siteSettings.whatsappNumber.replace(/\D/g, '')}?text=${encodeURIComponent(`Hi NEEDO, I paid ${formatPrice(booking.estimatedPrice)} for booking #${booking.id}. My eSewa transaction ID is: `)}`}
+                          rel="noreferrer"
+                          target="_blank"
+                        >
+                          Send payment details on WhatsApp
+                        </a>
+                      ) : null}
+                    </div>
                   ) : null}
                 </div>
                 <div className="grid content-start gap-3 justify-self-end text-right max-[760px]:justify-self-start max-[760px]:text-left">

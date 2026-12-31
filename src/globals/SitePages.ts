@@ -148,7 +148,7 @@ export const SitePages: GlobalConfig = {
               type: 'array',
               defaultValue: [
                 {
-                  body: '+91 90000 00000\nsupport@needservices.in',
+                  body: 'For booking support, use the WhatsApp number configured in Site Settings.',
                   title: 'Customer care',
                 },
                 {
@@ -158,7 +158,7 @@ export const SitePages: GlobalConfig = {
                   title: 'Provider onboarding',
                 },
                 {
-                  body: 'Launching across Hyderabad, Secunderabad, Gachibowli, Kondapur, and nearby zones.',
+                  body: 'Starting in Kathmandu Valley, with service areas added as local provider coverage grows.',
                   title: 'Service area',
                 },
               ],
@@ -229,7 +229,7 @@ export const SitePages: GlobalConfig = {
             {
               name: 'bookingPanelNote',
               type: 'textarea',
-              defaultValue: 'No payment is collected until your request is reviewed.',
+              defaultValue: 'Choose cash or eSewa for the visit charge. Any additional work is quoted after technician inspection.',
               required: true,
             },
             {
