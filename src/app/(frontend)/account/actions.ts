@@ -8,6 +8,7 @@ import { redirect } from 'next/navigation'
 import { getPayload, type File as PayloadFile } from 'payload'
 
 const cleanString = (value: FormDataEntryValue | null) => (typeof value === 'string' ? value.trim() : '')
+const partnerRoleOptions = ['AC Service', 'CCTV & Security', 'Carpentry', 'Cleaning', 'Electrical', 'Gardening', 'Maintenance', 'Painting', 'Pest Control', 'Plumbing']
 
 const toPayloadFile = async (file: File): Promise<PayloadFile> => ({
   data: Buffer.from(await file.arrayBuffer()),
@@ -61,4 +62,33 @@ export async function saveAccountProfile(formData: FormData) {
   })
 
   redirect('/account?updated=1')
+}
+
+export async function savePartnerWork(formData: FormData) {
+  const payload = await getPayload({ config })
+  const headers = await nextHeaders()
+  const auth = await payload.auth({ headers })
+  if (!auth.user || auth.user.collection !== 'customers' || auth.user.accountType !== 'service-partner') {
+    redirect('/login?role=service-partner&next=%2Faccount')
+  }
+  const roles = [...new Set(formData.getAll('partnerWorkRoles').filter((value): value is string => typeof value === 'string' && partnerRoleOptions.includes(value)))]
+  if (!roles.length) redirect('/account?work-error=1')
+  const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+  const availability = days.filter((day) => formData.getAll('day').includes(day))
+  await payload.update({
+    collection: 'customers',
+    id: auth.user.id,
+    data: { partnerWorkRoles: roles.map((role) => ({ role })), partnerAvailability: availability.map((option) => ({ option })) },
+    overrideAccess: true,
+  })
+  const applications = await payload.find({ collection: 'partner-applications', depth: 0, limit: 1, overrideAccess: true, sort: '-updatedAt', where: { account: { equals: auth.user.id } } })
+  const application = applications.docs[0]
+  if (application) {
+    await payload.update({
+      collection: 'partner-applications', id: application.id,
+      data: { workRoles: roles.map((role) => ({ role })), availability: availability.map((option) => ({ option })) },
+      overrideAccess: true,
+    })
+  }
+  redirect('/account?work-saved=1')
 }

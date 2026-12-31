@@ -81,19 +81,20 @@ export async function submitBooking(formData: FormData) {
   }
 
   const req = await createLocalReq({ user: auth.user }, payload)
-  let service: { id: number; name: string; persisted: boolean } | undefined
+  let service: { categoryName?: string; id: number; name: string; persisted: boolean } | undefined
   try {
     const storedService = await payload.findByID({
       collection: 'services',
       id: serviceId,
-      depth: 0,
+      depth: 1,
       req,
     })
-    service = { id: storedService.id, name: storedService.name, persisted: true }
+    const categoryName = typeof storedService.category === 'object' && storedService.category ? storedService.category.name : undefined
+    service = { categoryName, id: storedService.id, name: storedService.name, persisted: true }
   } catch (error) {
     if ((error as { status?: number }).status !== 404) throw error
     const fallbackService = fallbackServices.find((item) => item.id === serviceId)
-    if (fallbackService) service = { id: fallbackService.id, name: fallbackService.name, persisted: false }
+    if (fallbackService) service = { categoryName: fallbackService.categoryName, id: fallbackService.id, name: fallbackService.name, persisted: false }
   }
 
   if (!service) redirect('/book?booking=service-unavailable')
@@ -113,6 +114,7 @@ export async function submitBooking(formData: FormData) {
       scheduledDate,
       service: service.persisted ? service.id : undefined,
       serviceName: service.name,
+      serviceCategoryName: service.categoryName,
       status: 'pending',
       timeSlot: timeSlotValue,
     },
@@ -162,6 +164,7 @@ export async function loginCustomer(formData: FormData) {
 export async function registerCustomer(formData: FormData) {
   const email = cleanString(formData.get('email')).toLowerCase()
   const password = cleanString(formData.get('password'))
+  const confirmPassword = cleanString(formData.get('confirmPassword'))
   const accountType = cleanString(formData.get('accountType')) === 'service-partner' ? 'service-partner' : 'customer'
   const requestedNext = toSafeNextPath(formData.get('next'), '/account')
   const next = accountType === 'service-partner'
@@ -170,6 +173,9 @@ export async function registerCustomer(formData: FormData) {
 
   if (!email || password.length < 8) {
     redirect(`/register?error=invalid&next=${encodeURIComponent(next)}&role=${accountType}`)
+  }
+  if (password !== confirmPassword) {
+    redirect(`/register?error=password-mismatch&next=${encodeURIComponent(next)}&role=${accountType}`)
   }
 
   const payload = await getPayload({ config })

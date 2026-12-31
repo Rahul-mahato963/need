@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation'
 import { createLocalReq, getPayload } from 'payload'
 
 import config from '@payload-config'
-import { saveAccountProfile } from './actions'
+import { saveAccountProfile, savePartnerWork } from './actions'
 import { logoutCustomer } from '../booking-actions'
 import {
   cn,
@@ -44,6 +44,9 @@ type AccountProfile = {
   id: number
   name?: string | null
   phone?: string | null
+  partnerServices?: Array<number | { id: number }> | null
+  partnerWorkRoles?: Array<{ role: string }> | null
+  partnerAvailability?: Array<{ option: string }> | null
 }
 
 type BookingHistoryItem = {
@@ -65,12 +68,15 @@ type PartnerApplicationHistoryItem = {
   status: string
   updatedAt: string
 }
+const partnerWorkRoles = ['AC Service', 'CCTV & Security', 'Carpentry', 'Cleaning', 'Electrical', 'Gardening', 'Maintenance', 'Painting', 'Pest Control', 'Plumbing']
 
 type AccountPageProps = {
   searchParams: Promise<{
     edit?: string
     error?: string
     updated?: string
+    'work-saved'?: string
+    'work-error'?: string
   }>
 }
 
@@ -129,6 +135,9 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
   const avatar = account.avatar && typeof account.avatar === 'object' ? account.avatar : null
   const bookingHistory = isPartner ? [] : (historyResult.docs as BookingHistoryItem[])
   const partnerHistory = isPartner ? (historyResult.docs as PartnerApplicationHistoryItem[]) : []
+  const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+  const selectedAvailability = new Set((account.partnerAvailability ?? []).map(({ option }) => option))
+  const selectedRoles = new Set((account.partnerWorkRoles ?? []).map(({ role }) => role))
 
   return (
     <PageShell>
@@ -164,6 +173,30 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
           ) : null}
         </div>
       </section>
+
+      {isPartner ? (
+        <section className={sectionClass}>
+          <div className="mx-auto grid max-w-[1120px] gap-5">
+            <form action={savePartnerWork} className={cn(formPanelClass, 'max-w-[900px]')}>
+              <div className={panelHeadingClass}>
+                <span className={panelKickerClass}>Your work</span>
+                <strong className={panelTitleClass}>Choose your work and availability</strong>
+                <p className="mt-2 text-[#60706b]">Select the roles you are joining for and the hours you can work. The admin team can review your choices and matching customer requests will appear in your booking requests.</p>
+              </div>
+              {params['work-saved'] ? <p className="rounded-md bg-[#e8f4ec] px-3 py-[11px] font-extrabold text-[#236334]" role="status">Your work selections have been saved.</p> : null}
+              {params['work-error'] ? <p className={formErrorClass} role="alert">Select at least one available service.</p> : null}
+              <div className="grid grid-cols-2 gap-2.5 max-[760px]:grid-cols-1">{partnerWorkRoles.map((role) => <label className="flex min-h-[54px] cursor-pointer items-center gap-3 rounded-md border border-[#e5ddd0] bg-[#f6f3ed] px-3 py-2.5" key={role}><input className="h-4 w-4 accent-[#096b68]" defaultChecked={selectedRoles.has(role)} name="partnerWorkRoles" type="checkbox" value={role}/><strong>{role}</strong></label>)}</div>
+              <fieldset className="mt-5 grid gap-2 border-0 p-0"><legend className="mb-2 font-extrabold">Which days can you work?</legend><div className="grid grid-cols-2 gap-2.5 max-[760px]:grid-cols-1">{days.map((day) => <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-[#e5ddd0] bg-[#f6f3ed] px-3 py-2.5 font-bold" key={day}><input className="accent-[#096b68]" defaultChecked={selectedAvailability.has(day)} name="day" type="checkbox" value={day}/>{day}</label>)}</div></fieldset>
+              <PendingSubmitButton className={`${primaryActionClass} mt-4 w-fit cursor-pointer disabled:opacity-70`} pendingLabel="Submitting…">Submit my work and hours</PendingSubmitButton>
+            </form>
+            <div className={cn(detailCardClass, 'grid gap-3')}>
+              <h2 className="text-2xl font-black">Partner applications</h2>
+              {partnerHistory.length ? partnerHistory.map((application) => <article className="grid gap-2 rounded-md border border-[rgba(23,34,31,0.1)] bg-[#f6f3ed] p-3.5" key={application.id}><strong>Application #{application.id} · {readableStatus(application.status)}</strong><p className="text-[#60706b]">{application.serviceArea} · Verification: {readableStatus(application.kycStatus)}</p>{application.kycStatus !== 'verified' ? <PendingNavigationLink className={cn(secondaryActionClass, 'w-fit')} href={`/partner/kyc?application=${application.id}`}>Continue verification</PendingNavigationLink> : null}</article>) : <p className={emptyStateClass}>No partner application submitted yet.</p>}
+              <PendingNavigationLink className={cn(primaryActionClass, 'w-fit')} href="/partner/bookings">View booking requests and history</PendingNavigationLink>
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       {!isPartner || params.edit ? (
       <section className={sectionClass}>

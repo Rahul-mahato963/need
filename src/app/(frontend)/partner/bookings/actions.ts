@@ -7,14 +7,18 @@ import { createLocalReq, getPayload } from 'payload'
 
 type PartnerApplication = {
   kycStatus: string
+  workRoles?: Array<{ role: string }> | null
   services?: Array<number | { id: number }> | null
   serviceNames?: Array<{ name: string }> | null
   status: string
 }
+type PartnerAccount = { partnerWorkRoles?: Array<{ role: string }> | null }
 
 type BookingRecord = {
+  assignedPartner?: number | { id: number } | null
   id: number
-  service?: number | { id: number } | null
+  service?: number | { id: number; category?: number | { name?: string } } | null
+  serviceCategoryName?: string | null
   serviceName: string
   status: string
 }
@@ -22,32 +26,19 @@ type BookingRecord = {
 const getRelationshipId = (value: number | { id: number } | null | undefined) =>
   typeof value === 'number' ? value : value?.id
 
-const getApprovedApplication = async (payload: Awaited<ReturnType<typeof getPayload>>, accountId: number) => {
-  const result = await payload.find({
-    collection: 'partner-applications',
-    depth: 0,
-    limit: 1,
-    overrideAccess: true,
-    sort: '-updatedAt',
-    where: {
-      and: [
-        { account: { equals: accountId } },
-        { status: { equals: 'approved' } },
-        { kycStatus: { equals: 'verified' } },
-      ],
-    },
-  })
-
-  return result.docs[0] as PartnerApplication | undefined
-}
-
-const matchesPartnerWork = (booking: BookingRecord, application: PartnerApplication) => {
+const matchesPartnerWork = (booking: BookingRecord, applications: PartnerApplication[], account: PartnerAccount) => {
   const serviceId = getRelationshipId(booking.service)
-  const partnerServiceIds = (application.services ?? []).map((service) => getRelationshipId(service)).filter((id): id is number => id !== undefined)
+  const partnerServiceIds = applications.flatMap((application) => (application.services ?? []).map((service) => getRelationshipId(service)).filter((id): id is number => id !== undefined))
   if (serviceId !== undefined && partnerServiceIds.includes(serviceId)) return true
 
-  const selectedNames = (application.serviceNames ?? []).map(({ name }) => name.trim().toLowerCase())
-  return selectedNames.includes(booking.serviceName.trim().toLowerCase())
+  const selectedNames = applications.flatMap((application) => (application.serviceNames ?? []).map(({ name }) => name.trim().toLowerCase()))
+  const selectedRoles = [
+    ...applications.flatMap((application) => (application.workRoles ?? []).map(({ role }) => role.trim().toLowerCase())),
+    ...(account.partnerWorkRoles ?? []).map(({ role }) => role.trim().toLowerCase()),
+  ]
+  const serviceCategory = booking.service && typeof booking.service === 'object' ? booking.service.category : undefined
+  const categoryName = booking.serviceCategoryName || (typeof serviceCategory === 'object' ? serviceCategory.name : '')
+  return selectedNames.includes(booking.serviceName.trim().toLowerCase()) || selectedRoles.includes(categoryName?.trim().toLowerCase() || '')
 }
 
 export async function acceptPartnerBooking(formData: FormData) {
@@ -61,17 +52,21 @@ export async function acceptPartnerBooking(formData: FormData) {
     redirect('/login?role=service-partner&next=%2Fpartner%2Fbookings')
   }
 
-  const application = await getApprovedApplication(payload, auth.user.id)
-  if (!application) redirect('/partner/bookings?error=not-approved')
+  const [applicationResult, partnerAccount] = await Promise.all([
+    payload.find({ collection: 'partner-applications', depth: 0, limit: 100, overrideAccess: true, sort: '-updatedAt', where: { account: { equals: auth.user.id } } }),
+    payload.findByID({ collection: 'customers', id: auth.user.id, depth: 0, overrideAccess: true }),
+  ])
+  const applications = applicationResult.docs as PartnerApplication[]
 
   const booking = await payload.findByID({
     collection: 'bookings',
     id: bookingId,
-    depth: 0,
+    depth: 1,
     overrideAccess: true,
   }) as BookingRecord
 
-  if (booking.status !== 'pending' || !matchesPartnerWork(booking, application)) {
+  const isUnassignedRequest = !booking.assignedPartner && (booking.status === 'pending' || booking.status === 'confirmed')
+  if (!isUnassignedRequest || !matchesPartnerWork(booking, applications, partnerAccount as PartnerAccount)) {
     redirect('/partner/bookings?error=unavailable')
   }
 
@@ -80,7 +75,8 @@ export async function acceptPartnerBooking(formData: FormData) {
     where: {
       and: [
         { id: { equals: bookingId } },
-        { status: { equals: 'pending' } },
+        { status: { in: ['pending', 'confirmed'] } },
+        { assignedPartner: { equals: null } },
       ],
     },
     data: {

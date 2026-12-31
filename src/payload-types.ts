@@ -303,6 +303,22 @@ export interface Customer {
   phone?: string | null;
   address?: string | null;
   avatar?: (number | null) | Media;
+  /**
+   * Work categories and services the partner selected on their account.
+   */
+  partnerServices?: (number | Service)[] | null;
+  partnerAvailability?:
+    | {
+        option: string;
+        id?: string | null;
+      }[]
+    | null;
+  partnerWorkRoles?:
+    | {
+        role: string;
+        id?: string | null;
+      }[]
+    | null;
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -335,6 +351,10 @@ export interface Booking {
   assignedPartner?: (number | null) | Customer;
   service?: (number | null) | Service;
   serviceName: string;
+  /**
+   * Service category used to notify matching partners.
+   */
+  serviceCategoryName?: string | null;
   estimatedPrice: number;
   scheduledDate: string;
   timeSlot: '09:00' | '10:00' | '14:00' | '17:00';
@@ -389,6 +409,15 @@ export interface PartnerApplication {
   availability?:
     | {
         option: string;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Work roles selected by the partner after login.
+   */
+  workRoles?:
+    | {
+        role: string;
         id?: string | null;
       }[]
     | null;
@@ -706,6 +735,19 @@ export interface CustomersSelect<T extends boolean = true> {
   phone?: T;
   address?: T;
   avatar?: T;
+  partnerServices?: T;
+  partnerAvailability?:
+    | T
+    | {
+        option?: T;
+        id?: T;
+      };
+  partnerWorkRoles?:
+    | T
+    | {
+        role?: T;
+        id?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
   email?: T;
@@ -732,6 +774,7 @@ export interface BookingsSelect<T extends boolean = true> {
   assignedPartner?: T;
   service?: T;
   serviceName?: T;
+  serviceCategoryName?: T;
   estimatedPrice?: T;
   scheduledDate?: T;
   timeSlot?: T;
@@ -770,6 +813,12 @@ export interface PartnerApplicationsSelect<T extends boolean = true> {
     | T
     | {
         option?: T;
+        id?: T;
+      };
+  workRoles?:
+    | T
+    | {
+        role?: T;
         id?: T;
       };
   message?: T;

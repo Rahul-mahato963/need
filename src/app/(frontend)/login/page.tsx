@@ -2,6 +2,7 @@ import Link from 'next/link'
 
 import { loginCustomer } from '../booking-actions'
 import { PendingSubmitButton } from '../PendingSubmitButton'
+import { LoginPasswordField } from './LoginPasswordField'
 import {
   cn,
   formErrorClass,
@@ -59,10 +60,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
               Email
               <input className={inputClass} name="email" required type="email" />
             </label>
-            <label className={labelClass}>
-              Password
-              <input className={inputClass} minLength={8} name="password" required type="password" />
-            </label>
+            <LoginPasswordField />
             <PendingSubmitButton className={primaryActionClass} pendingLabel="Logging in…">
               Log in
             </PendingSubmitButton>

@@ -89,6 +89,12 @@ export const PartnerApplications: CollectionConfig = {
       ],
     },
     {
+      name: 'workRoles',
+      type: 'array',
+      admin: { description: 'Work roles selected by the partner after login.' },
+      fields: [{ name: 'role', type: 'text', required: true }],
+    },
+    {
       name: 'message',
       type: 'textarea',
     },

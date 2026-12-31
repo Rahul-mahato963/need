@@ -58,6 +58,11 @@ export const Bookings: CollectionConfig = {
       required: true,
     },
     {
+      name: 'serviceCategoryName',
+      type: 'text',
+      admin: { description: 'Service category used to notify matching partners.' },
+    },
+    {
       name: 'estimatedPrice',
       type: 'number',
       min: 0,
@@ -160,11 +165,12 @@ export const Bookings: CollectionConfig = {
           const service = await req.payload.findByID({
             collection: 'services',
             id: data.service,
-            depth: 0,
+            depth: 1,
             req,
           })
 
           data.serviceName = service.name
+          data.serviceCategoryName = typeof service.category === 'object' && service.category ? service.category.name : undefined
           data.estimatedPrice = visitingServiceCharge
         }
 

@@ -72,6 +72,7 @@ export default async function CustomerBookingsPage({ searchParams }: BookingsPag
   const auth = await payload.auth({ headers })
 
   if (!auth.user || auth.user.collection !== 'customers' || auth.user.accountType === 'service-partner') {
+    if (auth.user?.collection === 'customers' && auth.user.accountType === 'service-partner') redirect('/partner/bookings')
     redirect('/login?role=customer&next=/account/bookings')
   }
 
