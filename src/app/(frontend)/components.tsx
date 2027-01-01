@@ -116,8 +116,8 @@ export function SiteHeader({ accountType, settings }: { accountType: NeedAccount
           <Image alt="" aria-hidden="true" className={brandMarkClass} height={72} src="/needo-mark.svg" width={72} />
           <span>NEEDO</span>
         </Link>
+        <InstallAppButton />
         <LanguageSwitcher />
-        <InstallAppButton className="max-[1024px]:!hidden" />
       </div>
       <nav className="site-nav flex items-center justify-center gap-[clamp(14px,3vw,30px)] max-[1024px]:grid max-[1024px]:w-full max-[1024px]:min-w-0 max-[1024px]:grid-cols-[repeat(3,minmax(0,1fr))] max-[1024px]:gap-2 max-[1024px]:pb-1" aria-label="Primary navigation">
         {settings.navLinks
@@ -137,7 +137,13 @@ export function SiteHeader({ accountType, settings }: { accountType: NeedAccount
             {link.label}
           </Link>
           ))}
-        <InstallAppButton />
+        {accountType === 'customer' ? (
+          <form action={logoutCustomer} className="min-[1025px]:hidden">
+            <PendingSubmitButton className={cn(navLinkClass, 'w-full cursor-pointer !border-[#bd3428] !bg-[#bd3428] !text-white')} pendingLabel="Logging out...">
+              Log out
+            </PendingSubmitButton>
+          </form>
+        ) : accountType ? null : <InstallAppButton />}
         <PendingNavigationLink className={cn(navLinkClass, 'min-[1025px]:hidden max-[1024px]:!border-[#096b68] max-[1024px]:!bg-[#096b68] max-[1024px]:!text-white')} href={accountType ? primaryActionHref : settings.primaryActionHref}>
           {accountType ? primaryActionLabel : settings.primaryActionLabel}
         </PendingNavigationLink>
@@ -167,6 +173,13 @@ export function SiteHeader({ accountType, settings }: { accountType: NeedAccount
           <Link className={headerProfileButtonClass} href={accountType === 'service-partner' ? '/account?edit=1' : '/account'}>
             {accountType === 'service-partner' ? 'Edit profile' : 'My profile'}
           </Link>
+        ) : null}
+        {accountType === 'customer' ? (
+          <form action={logoutCustomer}>
+            <PendingSubmitButton className={cn(logoutActionClass, 'cursor-pointer')} pendingLabel="Logging out...">
+              Log out
+            </PendingSubmitButton>
+          </form>
         ) : null}
         {accountType === 'service-partner' ? (
           <form action={logoutCustomer}>

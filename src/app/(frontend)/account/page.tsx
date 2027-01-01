@@ -5,7 +5,6 @@ import { createLocalReq, getPayload } from 'payload'
 
 import config from '@payload-config'
 import { saveAccountProfile, savePartnerWork } from './actions'
-import { logoutCustomer } from '../booking-actions'
 import {
   cn,
   detailCardClass,
@@ -14,16 +13,12 @@ import {
   formPanelClass,
   inputClass,
   labelClass,
-  logoutActionClass,
-  pageHeroClass,
   PageShell,
   panelHeadingClass,
   panelKickerClass,
-  panelNoteClass,
   panelTitleClass,
   primaryActionClass,
   secondaryActionClass,
-  sectionClass,
 } from '../components'
 import { PendingNavigationLink } from '../PendingNavigationLink'
 import { PendingSubmitButton } from '../PendingSubmitButton'
@@ -69,14 +64,16 @@ type PartnerApplicationHistoryItem = {
   updatedAt: string
 }
 const partnerWorkRoles = ['AC Service', 'CCTV & Security', 'Carpentry', 'Cleaning', 'Electrical', 'Gardening', 'Maintenance', 'Painting', 'Pest Control', 'Plumbing']
+const accountHeroClass = 'border-b border-[#dce8e2] bg-[#eef4f0] px-[clamp(18px,4vw,56px)] py-[clamp(26px,4vw,42px)]'
+const accountSectionClass = 'px-[clamp(18px,4vw,56px)] py-[clamp(24px,3vw,38px)]'
 
 type AccountPageProps = {
   searchParams: Promise<{
     edit?: string
     error?: string
     updated?: string
-    'work-saved'?: string
     'work-error'?: string
+    'work-edit'?: string
   }>
 }
 
@@ -138,14 +135,16 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
   const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
   const selectedAvailability = new Set((account.partnerAvailability ?? []).map(({ option }) => option))
   const selectedRoles = new Set((account.partnerWorkRoles ?? []).map(({ role }) => role))
+  const hasSubmittedWork = selectedRoles.size > 0 && selectedAvailability.size > 0
+  const isEditingWork = params['work-edit'] === '1'
 
   return (
     <PageShell>
-      <section className={pageHeroClass}>
-        <div className="mx-auto grid max-w-[1120px] grid-cols-[88px_minmax(0,1fr)_auto] items-center gap-5 max-[760px]:grid-cols-[72px_minmax(0,1fr)] max-[760px]:gap-3">
-          <div className="relative grid h-[88px] w-[88px] shrink-0 place-items-center overflow-hidden rounded-full border-2 border-white bg-[#096b68] text-[2rem] font-black text-white max-[760px]:h-[72px] max-[760px]:w-[72px]">
+      <section className={accountHeroClass}>
+        <div className="mx-auto grid max-w-[1120px] grid-cols-[76px_minmax(0,1fr)_auto] items-center gap-4 max-[760px]:grid-cols-[56px_minmax(0,1fr)] max-[760px]:gap-3">
+          <div className="relative grid h-[76px] w-[76px] shrink-0 place-items-center overflow-hidden rounded-full border-2 border-white bg-[#096b68] text-[1.75rem] font-black text-white shadow-[0_4px_14px_rgba(9,107,104,0.16)] max-[760px]:h-[56px] max-[760px]:w-[56px] max-[760px]:text-[1.35rem]">
             {avatar?.url ? (
-              <Image alt={avatar.alt || `${isPartner ? 'Service partner' : account.name || 'Account'} profile photo`} className="object-cover" fill sizes="88px" src={avatar.url} />
+              <Image alt={avatar.alt || `${isPartner ? 'Service partner' : account.name || 'Account'} profile photo`} className="object-cover" fill sizes="76px" src={avatar.url} />
             ) : (
               isPartner ? 'P' : (account.name?.trim().slice(0, 1) || account.email.slice(0, 1)).toUpperCase()
             )}
@@ -154,58 +153,74 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
             {isPartner ? (
               <>
                 <span className="text-[0.78rem] font-black uppercase tracking-[0.12em] text-[#096b68]">Service partner account</span>
-                <h1 className="mt-2 text-[clamp(2.2rem,5vw,4rem)] font-black leading-[1.02] tracking-[0]">Partner profile</h1>
+                <h1 className="mt-1 text-[clamp(1.8rem,4vw,2.8rem)] font-black leading-[1.05] tracking-[-0.02em]">Partner profile</h1>
               </>
             ) : (
               <>
                 <span className="text-[0.78rem] font-black uppercase tracking-[0.12em] text-[#096b68]">Customer profile</span>
-                <h1 className="mt-2 text-[clamp(2.2rem,5vw,4rem)] font-black leading-[1.02] tracking-[0]">{account.name || 'Complete your profile'}</h1>
-                <p className="mt-2 text-[#60706b]"><span>Login email</span>: {account.email}</p>
+                <h1 className="mt-1 text-[clamp(1.8rem,4vw,2.8rem)] font-black leading-[1.05] tracking-[-0.02em]">{account.name || 'Complete your profile'}</h1>
+                <p className="mt-1.5 text-[0.94rem] text-[#60706b]"><span>Login email</span>: {account.email}</p>
               </>
             )}
           </div>
-          {!isPartner ? (
-          <div className="ml-auto flex flex-wrap items-center gap-2.5 max-[760px]:col-start-2 max-[760px]:ml-0">
-            <form action={logoutCustomer}>
-              <PendingSubmitButton className={logoutActionClass} pendingLabel="Logging out…">Log out</PendingSubmitButton>
-            </form>
-          </div>
-          ) : null}
         </div>
       </section>
 
       {isPartner ? (
-        <section className={sectionClass}>
-          <div className="mx-auto grid max-w-[1120px] gap-5">
-            <form action={savePartnerWork} className={cn(formPanelClass, 'max-w-[900px]')}>
-              <div className={panelHeadingClass}>
-                <span className={panelKickerClass}>Your work</span>
-                <strong className={panelTitleClass}>Choose your work and availability</strong>
-                <p className="mt-2 text-[#60706b]">Select the roles you are joining for and the hours you can work. The admin team can review your choices and matching customer requests will appear in your booking requests.</p>
-              </div>
-              {params['work-saved'] ? <p className="rounded-md bg-[#e8f4ec] px-3 py-[11px] font-extrabold text-[#236334]" role="status">Your work selections have been saved.</p> : null}
-              {params['work-error'] ? <p className={formErrorClass} role="alert">Select at least one available service.</p> : null}
-              <div className="grid grid-cols-2 gap-2.5 max-[760px]:grid-cols-1">{partnerWorkRoles.map((role) => <label className="flex min-h-[54px] cursor-pointer items-center gap-3 rounded-md border border-[#e5ddd0] bg-[#f6f3ed] px-3 py-2.5" key={role}><input className="h-4 w-4 accent-[#096b68]" defaultChecked={selectedRoles.has(role)} name="partnerWorkRoles" type="checkbox" value={role}/><strong>{role}</strong></label>)}</div>
-              <fieldset className="mt-5 grid gap-2 border-0 p-0"><legend className="mb-2 font-extrabold">Which days can you work?</legend><div className="grid grid-cols-2 gap-2.5 max-[760px]:grid-cols-1">{days.map((day) => <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-[#e5ddd0] bg-[#f6f3ed] px-3 py-2.5 font-bold" key={day}><input className="accent-[#096b68]" defaultChecked={selectedAvailability.has(day)} name="day" type="checkbox" value={day}/>{day}</label>)}</div></fieldset>
-              <PendingSubmitButton className={`${primaryActionClass} mt-4 w-fit cursor-pointer disabled:opacity-70`} pendingLabel="Submitting…">Submit my work and hours</PendingSubmitButton>
-            </form>
-            <div className={cn(detailCardClass, 'grid gap-3')}>
+        <section className={accountSectionClass}>
+          <div className="mx-auto grid max-w-[1120px] gap-4">
+            {hasSubmittedWork && !isEditingWork ? (
+              <section className={cn(detailCardClass, 'grid gap-5')}>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <span className={panelKickerClass}>Your work</span>
+                    <h2 className={panelTitleClass}>Work and availability</h2>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button className="inline-flex min-h-[42px] cursor-not-allowed items-center rounded-md bg-[#e8f4ec] px-4 font-extrabold text-[#236334]" disabled type="button">Submitted</button>
+                    <PendingNavigationLink className={secondaryActionClass} href="/account?work-edit=1">Edit</PendingNavigationLink>
+                  </div>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div><h3 className="mb-2 text-sm font-extrabold text-[#60706b]">Services</h3><div className="flex flex-wrap gap-2">{[...selectedRoles].map((role) => <span className="rounded-md bg-[#eef4f0] px-3 py-2 text-sm font-bold text-[#064e4b]" key={role}>{role}</span>)}</div></div>
+                  <div><h3 className="mb-2 text-sm font-extrabold text-[#60706b]">Available days</h3><div className="flex flex-wrap gap-2">{days.filter((day) => selectedAvailability.has(day)).map((day) => <span className="rounded-md bg-[#eef4f0] px-3 py-2 text-sm font-bold text-[#064e4b]" key={day}>{day}</span>)}</div></div>
+                </div>
+              </section>
+            ) : (
+              <form action={savePartnerWork} className={cn(formPanelClass, 'w-full max-w-none')}>
+                <div className={panelHeadingClass}>
+                  <span className={panelKickerClass}>Your work</span>
+                  <strong className={panelTitleClass}>{isEditingWork ? 'Edit your work and availability' : 'Choose your work and availability'}</strong>
+                  <p className="mt-2 text-[#60706b]">Select the roles you are joining for and the days you can work. The admin team can review your choices and matching customer requests will appear in your booking requests.</p>
+                </div>
+                {isEditingWork ? <input name="editing" type="hidden" value="1" /> : null}
+                {params['work-error'] === 'roles' ? <p className={formErrorClass} role="alert">Select at least one service.</p> : null}
+                {params['work-error'] === 'availability' ? <p className={formErrorClass} role="alert">Select at least one day you are available.</p> : null}
+                <div className="grid grid-cols-2 gap-2.5 max-[760px]:grid-cols-1">{partnerWorkRoles.map((role) => <label className="flex min-h-[54px] cursor-pointer items-center gap-3 rounded-md border border-[#e5ddd0] bg-[#f6f3ed] px-3 py-2.5" key={role}><input className="h-4 w-4 accent-[#096b68]" defaultChecked={selectedRoles.has(role)} name="partnerWorkRoles" type="checkbox" value={role}/><strong>{role}</strong></label>)}</div>
+                <fieldset className="mt-5 grid gap-2 border-0 p-0"><legend className="mb-2 font-extrabold">Which days can you work?</legend><div className="grid grid-cols-2 gap-2.5 max-[760px]:grid-cols-1">{days.map((day) => <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-[#e5ddd0] bg-[#f6f3ed] px-3 py-2.5 font-bold" key={day}><input className="accent-[#096b68]" defaultChecked={selectedAvailability.has(day)} name="day" type="checkbox" value={day}/>{day}</label>)}</div></fieldset>
+                <div className="mt-1 flex flex-wrap items-center gap-3">
+                  <PendingSubmitButton className={`${primaryActionClass} w-fit cursor-pointer disabled:opacity-70`} pendingLabel={isEditingWork ? 'Saving changes...' : 'Submitting...'}>{isEditingWork ? 'Save changes' : 'Submit my work and availability'}</PendingSubmitButton>
+                  {isEditingWork ? <PendingNavigationLink className={secondaryActionClass} href="/account">Cancel</PendingNavigationLink> : null}
+                </div>
+              </form>
+            )}
+            {/* <div className={cn(detailCardClass, 'grid gap-3')}>
               <h2 className="text-2xl font-black">Partner applications</h2>
-              {partnerHistory.length ? partnerHistory.map((application) => <article className="grid gap-2 rounded-md border border-[rgba(23,34,31,0.1)] bg-[#f6f3ed] p-3.5" key={application.id}><strong>Application #{application.id} · {readableStatus(application.status)}</strong><p className="text-[#60706b]">{application.serviceArea} · Verification: {readableStatus(application.kycStatus)}</p>{application.kycStatus !== 'verified' ? <PendingNavigationLink className={cn(secondaryActionClass, 'w-fit')} href={`/partner/kyc?application=${application.id}`}>Continue verification</PendingNavigationLink> : null}</article>) : <p className={emptyStateClass}>No partner application submitted yet.</p>}
+              {partnerHistory.length ? partnerHistory.map((application) => <article className="grid gap-2 rounded-md border border-[rgba(23,34,31,0.1)] bg-[#f6f3ed] p-3.5" key={application.id}><strong>Application #{application.id} ÃƒÆ’Ã¢â‚¬Å¡- {readableStatus(application.status)}</strong><p className="text-[#60706b]">{application.serviceArea} ÃƒÆ’Ã¢â‚¬Å¡- Verification: {readableStatus(application.kycStatus)}</p>{application.kycStatus !== 'verified' ? <PendingNavigationLink className={cn(secondaryActionClass, 'w-fit')} href={`/partner/kyc?application=${application.id}`}>Continue verification</PendingNavigationLink> : null}</article>) : <p className={emptyStateClass}>No partner application submitted yet.</p>}
               <PendingNavigationLink className={cn(primaryActionClass, 'w-fit')} href="/partner/bookings">View booking requests and history</PendingNavigationLink>
-            </div>
+            </div> */}
           </div>
         </section>
       ) : null}
 
       {!isPartner || params.edit ? (
-      <section className={sectionClass}>
-        <div className="mx-auto grid max-w-[1120px] grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] items-start gap-5 max-[900px]:grid-cols-1">
+      <section className={accountSectionClass}>
+        <div className="mx-auto grid max-w-[820px] grid-cols-1 items-start gap-5">
           {!isPartner || params.edit ? (
-          <form action={saveAccountProfile} className={formPanelClass} encType="multipart/form-data">
+          <form action={saveAccountProfile} className={cn(formPanelClass, 'gap-5')} encType="multipart/form-data">
             <div className={panelHeadingClass}>
               <span className={panelKickerClass}>Account details</span>
-              <strong className={panelTitleClass}>Your profile</strong>
+              <strong className={panelTitleClass}>Edit profile</strong>
             </div>
             {params.updated ? (
               <p className="rounded-md bg-[#e8f4ec] px-3 py-[11px] text-[0.92rem] font-extrabold text-[#236334]" role="status">
@@ -223,34 +238,35 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
             {params.error === 'avatar' ? (
               <p className={formErrorClass} role="alert">Choose an image file for your profile photo.</p>
             ) : null}
-            <label className={labelClass}>
-              Login email
-              <input className={cn(inputClass, 'bg-[#ebe8e1]')} readOnly type="email" value={account.email} />
-            </label>
-            <label className={labelClass}>
-              Full name
-              <input autoComplete="name" className={inputClass} defaultValue={account.name || ''} name="name" required type="text" />
-            </label>
-            <label className={labelClass}>
-              Phone number
-              <input autoComplete="tel" className={inputClass} defaultValue={account.phone || ''} name="phone" placeholder="+977 98XXXXXXXX" required type="tel" />
-            </label>
-            <label className={labelClass}>
-              Address
-              <textarea autoComplete="street-address" className={inputClass} defaultValue={account.address || ''} name="address" required rows={3} />
-            </label>
-            <label className={labelClass}>
-              Profile photo
-              <input accept="image/*" className={`${inputClass} cursor-pointer py-[9px] max-[760px]:text-[0.84rem]`} name="avatar" type="file" />
-            </label>
-            <p className={panelNoteClass}>Your email stays the same as the one you use to log in.</p>
-            <PendingSubmitButton className={`${primaryActionClass} w-full cursor-pointer disabled:cursor-wait disabled:opacity-70`} pendingLabel="Saving profile…">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-3.5 max-[640px]:grid-cols-1">
+              <label className={labelClass}>
+                Full name
+                <input autoComplete="name" className={inputClass} defaultValue={account.name || ''} name="name" required type="text" />
+              </label>
+              <label className={labelClass}>
+                Phone number
+                <input autoComplete="tel" className={inputClass} defaultValue={account.phone || ''} name="phone" placeholder="+977 98XXXXXXXX" required type="tel" />
+              </label>
+              <label className={labelClass}>
+                Login email
+                <input className={cn(inputClass, 'bg-[#ebe8e1]')} readOnly type="email" value={account.email} />
+              </label>
+              <label className={labelClass}>
+                Profile photo
+                <input accept="image/*" className={`${inputClass} cursor-pointer py-[9px] max-[760px]:text-[0.84rem]`} name="avatar" type="file" />
+              </label>
+              <label className={cn(labelClass, 'col-span-full max-[640px]:col-span-1')}>
+                Address
+                <textarea autoComplete="street-address" className={inputClass} defaultValue={account.address || ''} name="address" required rows={3} />
+              </label>
+            </div>
+            <PendingSubmitButton className={`${primaryActionClass} w-fit cursor-pointer disabled:cursor-wait disabled:opacity-70`} pendingLabel="Saving profile...">
               Save profile
             </PendingSubmitButton>
           </form>
           ) : null}
 
-          {!isPartner ? (
+          {/* {!isPartner ? (
           <section className={cn(detailCardClass, 'grid gap-4')}>
             <div>
               <span className="text-[0.78rem] font-black uppercase tracking-[0.12em] text-[#e7664c]">
@@ -287,7 +303,7 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
                         </p>
                       ) : null}
                       <p className="text-[0.9rem] text-[#60706b]">
-                        {application.serviceArea} · <span>Updated</span> {formatDate(application.updatedAt)}
+                        {application.serviceArea} ÃƒÆ’Ã¢â‚¬Å¡- <span>Updated</span> {formatDate(application.updatedAt)}
                       </p>
                       <p className="text-[0.9rem] font-bold text-[#60706b]">Verification: {readableStatus(application.kycStatus)}</p>
                       {application.kycStatus !== 'verified' ? (
@@ -330,7 +346,7 @@ export default async function AccountPage({ searchParams }: AccountPageProps) {
               </div>
             )}
           </section>
-          ) : null}
+          ) : null} */}
         </div>
       </section>
       ) : null}

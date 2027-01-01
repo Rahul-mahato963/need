@@ -38,8 +38,7 @@ export function InstallAppButton({ className = '' }: { className?: string }) {
 
   return (
     <button
-      className={`inline-flex min-h-[38px] min-w-0 cursor-pointer items-center justify-center overflow-hidden rounded-md border border-[#f2bd2b] bg-[#f2bd2b] px-1 py-1.5 text-center text-[clamp(0.64rem,2.9vw,0.76rem)] font-[850] leading-[1.05] text-[#17221f] disabled:cursor-not-allowed disabled:opacity-60 min-[1025px]:hidden ${className}`}
-      disabled={isInstalling}
+className={`inline-flex min-h-8 min-w-[88px] cursor-pointer items-center justify-center rounded-md border border-[#f2bd2b] bg-[#f2bd2b] px-4 py-2 text-center text-base font-[850] leading-none text-[#17221f] disabled:cursor-not-allowed disabled:opacity-60 min-[1025px]:hidden ${className}`}      disabled={isInstalling}
       onClick={async () => {
         if (!installPrompt) {
           const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes('Mac') && navigator.maxTouchPoints > 1)

@@ -5,17 +5,13 @@ import { redirect } from 'next/navigation'
 import { createLocalReq, getPayload } from 'payload'
 
 import { acceptPartnerBooking } from './actions'
-import { logoutCustomer } from '../../booking-actions'
 import { PendingSubmitButton } from '../../PendingSubmitButton'
 import {
   cn,
   emptyStateClass,
-  logoutActionClass,
-  pageHeroClass,
   PageShell,
   primaryActionClass,
   secondaryActionClass,
-  sectionClass,
 } from '../../components'
 
 export const dynamic = 'force-dynamic'
@@ -57,6 +53,18 @@ const formatDate = (value: string) =>
 
 const formatPrice = (value: number) =>
   new Intl.NumberFormat('en-NP', { style: 'currency', currency: 'NPR', maximumFractionDigits: 0 }).format(value)
+
+const partnerBookingsHeroClass = 'border-b border-[#dce8e2] bg-[#eef4f0] px-[clamp(18px,4vw,56px)] py-[clamp(30px,4vw,52px)]'
+const partnerBookingsSectionClass = 'px-[clamp(18px,4vw,56px)] py-[clamp(24px,3vw,38px)]'
+const bookingStatusClass = (status: PartnerBooking['status']) => {
+  switch (status) {
+    case 'pending': return 'bg-[#fff4d4] text-[#795600]'
+    case 'confirmed': return 'bg-[#e6f3f1] text-[#096b68]'
+    case 'in-progress': return 'bg-[#eaf0fb] text-[#315b9a]'
+    case 'completed': return 'bg-[#e8f4ec] text-[#236334]'
+    case 'cancelled': return 'bg-[#fdece8] text-[#a7341f]'
+  }
+}
 
 export default async function PartnerBookingsPage({ searchParams }: PartnerBookingsPageProps) {
   const params = await searchParams
@@ -126,25 +134,15 @@ export default async function PartnerBookingsPage({ searchParams }: PartnerBooki
 
   return (
     <PageShell>
-      <section className={pageHeroClass}>
-        <div className="mx-auto flex max-w-[1120px] items-start justify-between gap-5 max-[760px]:grid">
-          <div>
-            <p className="text-[0.78rem] font-black uppercase tracking-[0.12em] text-[#096b68]">Partner dashboard</p>
-            <h1 className="mt-2 text-[clamp(2.4rem,5vw,4.8rem)] font-black leading-[1.02]">Booking requests &amp; history</h1>
-            <p className="mt-3 max-w-[680px] text-[#60706b]">Customer bookings for the work roles you selected appear here automatically. Review the customer details and accept a request when you are available.</p>
-          </div>
-          {/* <div className="flex flex-wrap gap-2.5">
-            <Link className={secondaryActionClass} href="/account">My profile</Link>
-            <form action={logoutCustomer}>
-              <PendingSubmitButton className={cn(logoutActionClass, 'cursor-pointer disabled:cursor-wait disabled:opacity-70')} pendingLabel="Logging out…">
-                Log out
-              </PendingSubmitButton>
-            </form>
-          </div> */}
+      <section className={partnerBookingsHeroClass}>
+        <div className="mx-auto max-w-[1120px]">
+          <p className="text-[0.78rem] font-black uppercase tracking-[0.12em] text-[#096b68]">Partner dashboard</p>
+          <h1 className="mt-2 text-[clamp(2rem,4vw,3.25rem)] font-black leading-[1.04] tracking-[-0.025em]">Booking requests &amp; history</h1>
+          <p className="mt-3 max-w-[680px] leading-relaxed text-[#60706b]">Requests matching your selected work appear here. Review the details and accept a booking when you are available.</p>
         </div>
       </section>
-      <section className={sectionClass}>
-        <div className="mx-auto grid max-w-[1120px] gap-4">
+      <section className={partnerBookingsSectionClass}>
+        <div className="mx-auto grid max-w-[1120px] gap-3">
           {params.accepted ? (
             <p className="rounded-md bg-[#e8f4ec] px-3 py-[11px] font-extrabold text-[#236334]" role="status">Booking accepted. It is now assigned to you.</p>
           ) : null}
@@ -156,33 +154,53 @@ export default async function PartnerBookingsPage({ searchParams }: PartnerBooki
           ) : null}
           {bookings.length > 0 ? (
             bookings.map((booking) => (
-              <article className="grid grid-cols-[minmax(0,1fr)_auto] gap-4 rounded-lg border border-[rgba(23,34,31,0.1)] bg-white p-[18px] shadow-[0_16px_42px_rgba(23,34,31,0.05)] max-[760px]:grid-cols-1" key={booking.id}>
+              <article className="grid grid-cols-[minmax(0,1fr)_210px] gap-5 rounded-xl border border-[#e2e9e5] bg-white p-5 shadow-[0_6px_22px_rgba(23,34,31,0.045)] max-[760px]:grid-cols-1 max-[760px]:gap-4 max-[760px]:p-4" key={booking.id}>
                 <div className="min-w-0">
                   {relationId(booking.assignedPartner) !== undefined && relationId(booking.assignedPartner) !== accountId ? (
-                    <div className="mb-3 rounded-md bg-[#fff4d4] px-3 py-2.5 text-sm font-extrabold text-[#795600]">
+                    <div className="mb-4 rounded-lg border border-[#f0dfaa] bg-[#fff8e5] px-3.5 py-3 text-sm font-bold text-[#795600]">
                       Booked by another service partner{booking.assignedPartner && typeof booking.assignedPartner === 'object' && booking.assignedPartner.name ? ` (${booking.assignedPartner.name})` : ''}. This request is no longer available.
                     </div>
                   ) : null}
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <h2 className="text-[1.25rem] font-black leading-tight">{booking.serviceName}</h2>
-                    <span className="rounded-md bg-[#eef4f0] px-2.5 py-1 text-[0.8rem] font-black capitalize text-[#096b68]">{booking.status.replaceAll('-', ' ')}</span>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h2 className="text-xl font-black leading-tight tracking-[-0.015em]">{booking.serviceName}</h2>
+                    <span className={cn('rounded-full px-3 py-1.5 text-xs font-extrabold capitalize', bookingStatusClass(booking.status))}>{booking.status.replaceAll('-', ' ')}</span>
                   </div>
-                  <p className="mt-2 text-[#60706b]">{formatDate(booking.scheduledDate)} at {booking.timeSlot}</p>
-                  {relationId(booking.assignedPartner) === undefined || relationId(booking.assignedPartner) === accountId ? <div className="mt-4 grid gap-1 rounded-md bg-[#f6f3ed] p-3">
-                    <span className="text-xs font-black uppercase tracking-wider text-[#096b68]">Customer details</span>
-                    {booking.customer && typeof booking.customer === 'object' ? <p className="font-extrabold text-[#17221f]">{booking.customer.name || booking.customer.email || `Customer #${booking.customer.id}`}</p> : <p className="font-extrabold text-[#17221f]">Customer</p>}
-                    {booking.customer && typeof booking.customer === 'object' && booking.customer.email ? <p className="text-sm text-[#60706b]">{booking.customer.email}</p> : null}
-                    <a className="w-fit text-sm font-bold text-[#096b68]" href={`tel:${booking.phone}`}>{booking.phone}</a>
-                    <p className="leading-[1.55] text-[#60706b]">{booking.address}</p>
-                    {booking.locationMapLink ? <a className="w-fit text-sm font-extrabold text-[#096b68]" href={booking.locationMapLink} rel="noreferrer" target="_blank">Open customer location</a> : null}
-                  </div> : null}
+                  <p className="mt-2 flex flex-wrap items-center gap-x-2 text-sm font-semibold text-[#60706b]">
+                    <span>{formatDate(booking.scheduledDate)}</span><span aria-hidden="true" className="text-[#a7b4ae]">/</span><span>{booking.timeSlot}</span>
+                  </p>
+                  {relationId(booking.assignedPartner) === undefined || relationId(booking.assignedPartner) === accountId ? (
+                    <div className="mt-4 grid grid-cols-2 gap-x-5 gap-y-3 rounded-lg border border-[#e8eeea] bg-[#f8faf8] p-4 max-[520px]:grid-cols-1">
+                      <div className="min-w-0">
+                        <span className="block text-[0.68rem] font-extrabold uppercase tracking-[0.1em] text-[#788780]">Customer</span>
+                        <p className="mt-1 truncate font-bold text-[#17221f]">{booking.customer && typeof booking.customer === 'object' ? booking.customer.name || booking.customer.email || `Customer #${booking.customer.id}` : 'Customer'}</p>
+                      </div>
+                      <div className="min-w-0">
+                        <span className="block text-[0.68rem] font-extrabold uppercase tracking-[0.1em] text-[#788780]">Phone</span>
+                        <a className="mt-1 inline-block font-bold text-[#096b68] hover:underline" href={`tel:${booking.phone}`}>{booking.phone}</a>
+                      </div>
+                      {booking.customer && typeof booking.customer === 'object' && booking.customer.email ? (
+                        <div className="min-w-0">
+                          <span className="block text-[0.68rem] font-extrabold uppercase tracking-[0.1em] text-[#788780]">Email</span>
+                          <a className="mt-1 block truncate text-sm font-semibold text-[#096b68] hover:underline" href={`mailto:${booking.customer.email}`}>{booking.customer.email}</a>
+                        </div>
+                      ) : null}
+                      <div className="min-w-0">
+                        <span className="block text-[0.68rem] font-extrabold uppercase tracking-[0.1em] text-[#788780]">Address</span>
+                        <p className="mt-1 text-sm leading-relaxed text-[#43514b]">{booking.address}</p>
+                      </div>
+                      {booking.locationMapLink ? <a className="col-span-full w-fit text-sm font-extrabold text-[#096b68] hover:underline max-[520px]:col-span-1" href={booking.locationMapLink} rel="noreferrer" target="_blank">Open customer location</a> : null}
+                    </div>
+                  ) : null}
                 </div>
-                <div className="grid content-start justify-items-end gap-3 max-[760px]:justify-items-start">
-                  <strong className="text-[1.12rem] text-[#096b68]">{formatPrice(booking.estimatedPrice)}</strong>
+                <div className="grid content-start justify-items-end gap-4 border-l border-[#edf1ee] pl-5 max-[760px]:grid-cols-[1fr_auto] max-[760px]:items-center max-[760px]:justify-items-start max-[760px]:border-l-0 max-[760px]:border-t max-[760px]:pl-0 max-[760px]:pt-4">
+                  <div>
+                    <span className="block text-[0.68rem] font-extrabold uppercase tracking-[0.1em] text-[#788780]">Estimated price</span>
+                    <strong className="mt-1 block text-xl font-black tracking-[-0.02em] text-[#096b68]">{formatPrice(booking.estimatedPrice)}</strong>
+                  </div>
                   {(booking.status === 'pending' || booking.status === 'confirmed') && !booking.assignedPartner ? (
-                    <form action={acceptPartnerBooking}>
+                    <form action={acceptPartnerBooking} className="max-[760px]:col-start-2 max-[760px]:row-start-1">
                       <input name="bookingId" type="hidden" value={booking.id} />
-                      <PendingSubmitButton className={cn(primaryActionClass, 'cursor-pointer disabled:cursor-wait disabled:opacity-70')} pendingLabel="Accepting…">
+                      <PendingSubmitButton className={cn(primaryActionClass, 'cursor-pointer whitespace-nowrap disabled:cursor-wait disabled:opacity-70')} pendingLabel="Accepting...">
                         Accept request
                       </PendingSubmitButton>
                     </form>

@@ -71,10 +71,20 @@ export async function savePartnerWork(formData: FormData) {
   if (!auth.user || auth.user.collection !== 'customers' || auth.user.accountType !== 'service-partner') {
     redirect('/login?role=service-partner&next=%2Faccount')
   }
+  const account = await payload.findByID({
+    collection: 'customers',
+    id: auth.user.id,
+    depth: 0,
+    overrideAccess: true,
+  })
+  const hasSubmittedWork = Boolean(account.partnerWorkRoles?.length && account.partnerAvailability?.length)
+  const isEditing = formData.get('editing') === '1'
+  if (hasSubmittedWork && !isEditing) redirect('/account')
   const roles = [...new Set(formData.getAll('partnerWorkRoles').filter((value): value is string => typeof value === 'string' && partnerRoleOptions.includes(value)))]
-  if (!roles.length) redirect('/account?work-error=1')
+  if (!roles.length) redirect(`/account?work-error=roles${isEditing ? '&work-edit=1' : ''}`)
   const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
   const availability = days.filter((day) => formData.getAll('day').includes(day))
+  if (!availability.length) redirect(`/account?work-error=availability${isEditing ? '&work-edit=1' : ''}`)
   await payload.update({
     collection: 'customers',
     id: auth.user.id,
@@ -90,5 +100,5 @@ export async function savePartnerWork(formData: FormData) {
       overrideAccess: true,
     })
   }
-  redirect('/account?work-saved=1')
+  redirect('/account')
 }

@@ -51,7 +51,7 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
               ))}
             </ol>
             <Link className={cn(secondaryActionClass, 'w-full !border-[#096b68] !bg-[#096b68] !text-white')} href="/account/bookings">
-              View my bookings
+               Booking History
             </Link>
             <Link className={cn(secondaryActionClass, 'w-full !border-[#f2bd2b] !bg-[#f2bd2b] !text-[#17221f]')} href="/technician/quotation">
               Technicians only: send quotation
